@@ -1,6 +1,6 @@
 /* Street Brawler service worker — caches the game for offline play.
    Bump CACHE when shipping a new game version so old caches are dropped. */
-const CACHE = 'street-brawler-v5-pwa1';
+const CACHE = 'street-brawler-v6-ads1';
 const ASSETS = [
   './',
   './index.html',
@@ -29,6 +29,8 @@ self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+  // Never cache the AdSense / H5 ads script; it must always come from the network.
+  if (/googlesyndication|doubleclick|googleadservices|pagead2/i.test(url.hostname+url.pathname)) return;
 
   const isDoc =
     event.request.mode === 'navigate' ||

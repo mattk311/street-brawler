@@ -7,6 +7,20 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#000000">
 <title>Street Brawler</title>
+<script>
+/* Google H5 Games Ads (Ad Placement API). Test mode only with ?adtest=1. */
+window.adsbygoogle=window.adsbygoogle||[];
+window.adBreak=window.adConfig=function(o){window.adsbygoogle.push(o);};
+(function(){
+  if(location.protocol==='file:')return; // tests / offline copies: no script, game still runs
+  const s=document.createElement('script');
+  s.async=true;s.crossOrigin='anonymous';
+  s.src='https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2660467078967874';
+  s.setAttribute('data-ad-client','ca-pub-2660467078967874');
+  if(new URLSearchParams(location.search).has('adtest'))s.setAttribute('data-adbreak-test','on');
+  document.head.appendChild(s);
+})();
+</script>
 <meta name="application-name" content="Street Brawler">
 <meta name="apple-mobile-web-app-title" content="Street Brawler">
 <link rel="manifest" href="manifest.webmanifest">
@@ -46,7 +60,7 @@ body.touch #dpadHit,body.touch #btns{display:block}
 <div id="mute" title="Mute (M)">&#128266;</div>
 <script>
 'use strict';
-// ===== City Brawl v5 (ground tasers & guns for everyone) =====
+// ===== City Brawl v6 (H5 ads between maps; gang variety follows) =====
 // Simulation runs in "units" (same as v2). Rendering maps units -> pixels.
 const GTOP=118,GBOT=214,WORLD=512,GRAV=0.22,SHOPX=180;
 const SX=1.6,SY=0.92,FLOOR0=124,SH=216,BGW=Math.ceil(WORLD*SX)+4;
@@ -504,8 +518,9 @@ function audioInit(){
   const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
   const s=AC.createBufferSource();s.buffer=AC.createBuffer(1,1,22050);s.connect(AC.destination);s.start(0); // iOS unlock
   if(AC.state==='suspended')AC.resume();
+  syncAdConfig();
 }
-function toggleMute(){muted=!muted;localStorage.setItem('cb_mute',muted?'1':'0');updMuteIcon();if(master)master.gain.value=muted?0:0.6;}
+function toggleMute(){muted=!muted;localStorage.setItem('cb_mute',muted?'1':'0');updMuteIcon();if(master)master.gain.value=muted?0:0.6;syncAdConfig();}
 function tone(f,dur,type,vol,when,dest,slide){
   if(!AC)return;when=when||AC.currentTime;dest=dest||sfxGain;
   const o=AC.createOscillator(),g=AC.createGain();o.type=type||'square';o.frequency.setValueAtTime(f,when);
@@ -746,7 +761,50 @@ function enterMap(i,side){
   banner=(i+1)+'. '+M.name;banner2=ms.beaten?'':'STAGE '+(i+1)+' OF 7';bannerT=120;spawnTimer=90;
   music.start('street',MAP_TR[i]);save();
 }
-function startFade(to,side){state='fade';fadeT=0;fadeTo=to;fadeSide=side;}
+
+// ================= H5 Games Ads (interstitial between maps) =================
+const ADSENSE_PUB_ID='ca-pub-2660467078967874';
+const AD_FAIL_MS=2500;   // resume if the script is blocked, offline, or never calls back
+const AD_SHOW_MS=45000;  // safety net if an ad opens but afterAd/adBreakDone never fire
+let adBusy=false,adTimer=0,adDidPause=false,pendingAfterAd=null,adMusicWas=0.32;
+function syncAdConfig(){
+  try{if(typeof adConfig==='function')adConfig({preloadAdBreaks:'on',sound:muted?'off':'on'});}catch(e){}
+}
+function pauseForAd(){
+  if(adDidPause)return;
+  adDidPause=true;window.__paused=true;
+  if(musicGain){adMusicWas=musicGain.gain.value;musicGain.gain.value=0;}
+}
+function unpauseForAd(){
+  if(!adDidPause)return;
+  adDidPause=false;window.__paused=false;
+  if(musicGain)musicGain.gain.value=adMusicWas;
+}
+function finishAdBreak(){
+  if(!adBusy)return;
+  adBusy=false;
+  if(adTimer){clearTimeout(adTimer);adTimer=0;}
+  unpauseForAd();
+  const fn=pendingAfterAd;pendingAfterAd=null;
+  if(fn)fn();
+}
+function requestNextMapAd(then){
+  if(adBusy){pendingAfterAd=then;return;}
+  adBusy=true;pendingAfterAd=then;
+  adTimer=setTimeout(finishAdBreak,AD_FAIL_MS);
+  try{
+    adBreak({
+      type:'next',
+      name:'next-map',
+      beforeAd:()=>{pauseForAd();if(adTimer)clearTimeout(adTimer);adTimer=setTimeout(finishAdBreak,AD_SHOW_MS);},
+      afterAd:()=>{unpauseForAd();},
+      adBreakDone:()=>{finishAdBreak();}
+    });
+  }catch(e){finishAdBreak();}
+}
+function startFade(to,side){const go=()=>{state='fade';fadeT=0;fadeTo=to;fadeSide=side;};
+  // Interstitial when walking to a later map. Never when entering or returning to the first level.
+  if(to>mapIdx)requestNextMapAd(go);else go();}
 function spawnEnemy(type){
   const T=ETYPES[type],sc=1+0.15*mapIdx;
   let side=Math.random()<.5?-1:1;let x=side<0?rc-20:rc+VW+20;
@@ -1460,6 +1518,7 @@ window.__cb={get state(){return state},newGame,openShop,get hero(){return hero},
   testEnemy:(type,dx,dy,frozen=true)=>{const T=ETYPES[type];const e={x:hero.x+dx,y:hero.y+dy,z:0,vx:0,vz:0,face:dx>0?-1:1,hp:T.hp,max:T.hp,T,st:'idle',tm:0,anim:0,cd:999,hits:0,hitT:0,inv:0,
     pal:T.pal,key:T.key,sc:1,off:0,dead:false,frozen};enemies.push(e);return enemies.length-1;},
   testBoss:(i,dx,dy)=>{const sv=mapIdx;mapIdx=i;spawnBoss();mapIdx=sv;const b=enemies[enemies.length-1];b.x=hero.x+dx;b.y=hero.y+dy;b.st='walk';b.frozen=true;b.face=dx>0?-1:1;return enemies.length-1;},
+  startFade,get adBusy(){return adBusy},finishAdBreak,AD_FAIL_MS,
   get runDir(){return runDir},get touchKeys(){return Object.assign({},TK)},get frame(){return frame},dpadMap,get layout(){return LAYOUT},
   calm:()=>{bossPending=false;toSpawn=[];},
   setSeekP:v=>{WEAPON_SEEK_P=v;},
