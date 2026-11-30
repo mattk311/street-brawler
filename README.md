@@ -13,3 +13,5 @@ v4: double-tap left/right to run (running punch/kick = dash attack), walk into a
 v5: tasers, pistols and uzis lie around every map (more on later maps). You can grab them — and so can the gang. Armed thugs flash a red "!" (and an aim line for guns) before they attack, and drop the weapon when knocked down or kicked.
 
 v6: Google ads between maps, and regular gang members now vary in height and appearance.
+
+v7: pick a fighter before you start (all-rounder, pro wrestler, cop, or karate expert), fill a RAGE meter for a super move, and watch the gang mix in kicks and wrestling holds.
