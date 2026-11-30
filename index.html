@@ -269,13 +269,17 @@ function head(ras,P,k,hc,C,cr,sr){
   if(C.hs==='flat'){const A=P(hc[0]-5.5,hc[1]-6),B=P(hc[0]+4.5,hc[1]-6);ras.cap(A[0],A[1],B[0],B[1],2.2*k,H,rim);}
   if(C.hs==='slick')sp(-4,-3,4.4,H);
   if(C.hs==='long')sp(-3.5,-2,5,H);
+  if(C.hs==='short'){sp(-3,-4.2,2.2,H);sp(0.2,-5,2,H);sp(-5.2,-2.2,2,H);}
+  if(C.hs==='curly'){sp(-4.4,-4.6,2.5,H);sp(-1,-6.2,2.4,H);sp(2.2,-5,2.2,H);sp(-6.2,-1.6,2.2,H);sp(3,-3,2,H);}
+  if(C.hs==='wavy'){sp(-4,-5.2,2.8,H);sp(0.4,-6,2.5,H);sp(-6,-2.2,2.3,H);sp(2.4,-4,2.2,H);}
   const x0=Math.floor(cx-R-1),x1=Math.ceil(cx+R+1),y0=Math.floor(cy-R-1),y1=Math.ceil(cy+R+1);
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const vx=x+.5-cx,vy=y+.5-cy,d=Math.hypot(vx,vy);if(d>R)continue;
     if(d>R-1){ras.px(x,y,rim);continue;}
     const ux=(vx*cr+vy*sr)/k,uy=(-vx*sr+vy*cr)/k,s=(vx*LX+vy*LY)/R,sh=s>0.3?2:s<-0.38?0:1;
     let c=T[sh];
     const hairy=C.hs==='spiky'?(uy<-2||(ux<-1.5&&uy<2.5)):C.hs==='mohawk'?(uy<-3&&Math.abs(ux+0.8)<2.3):C.hs==='flat'?uy<-3:
-      C.hs==='slick'?(uy<-2.2||ux<-2.6):C.hs==='long'?(uy<-2.4||ux<-1.8):false;
+      C.hs==='slick'?(uy<-2.2||ux<-2.6):C.hs==='long'?(uy<-2.4||ux<-1.8):
+      C.hs==='short'?uy<-3.4:C.hs==='curly'?(uy<-2||(ux<-2.2&&uy<1.6)):C.hs==='wavy'?(uy<-2.2||(ux<-2.4&&uy<1.4)):false;
     if(hairy)c=H[sh];
     if(C.beard&&uy>1.6&&ux>-3.2)c=H[Math.max(0,sh-1)];
     if(capT&&uy<-2.4)c=capT[sh];
@@ -305,8 +309,8 @@ function bossItem(kind,pose){
     case 'uzi':return pose==='aim'||pose==='punch'?'uzi':(pose==='down'||pose==='fall'||pose.startsWith('hurt'))?null:'uziDown';
   }return null;}
 const SPR={};
-function buildCharSprites(key,k,kind,base){
-  const C=CHARS[base||key],w=k===2?168:84,h=k===2?136:68,ox=w/2,oy=k===2?124:62,set={};
+function buildCharSprites(key,k,kind,base,look){
+  const C=Object.assign({},CHARS[base||key],look||{}),w=k===2?168:84,h=k===2?136:68,ox=w/2,oy=k===2?124:62,set={};
   for(const name of POSE_NAMES){
     if(kind!=='shotgun'&&name.startsWith('gun'))continue;
     const pose=POSES[name==='hold1'?'hold':name];
@@ -685,6 +689,17 @@ const ETYPES={
   punk:{key:'punk',name:'STREET PUNK',hp:30,spd:0.75,dmg:6,coin:3,wind:24,pal:PAL.punk},
   frat:{key:'frat',name:'FRAT BOY',hp:44,spd:0.95,dmg:8,coin:5,wind:20,pal:PAL.frat},
   bruiser:{key:'bruiser',name:'BRUISER',hp:72,spd:0.7,dmg:12,coin:8,wind:18,pal:PAL.bruiser}};
+// Gang variety: height and looks are dealt evenly (reshuffled bags). Clothing stays with the type.
+const GANG_H=[0.85,1,1.15];
+const GANG_SKIN=['#f6d2b0','#efc09a','#e2a878','#c88858','#a86840','#8a4e2c','#6a3820'];
+const GANG_HAIR=['#141414','#2a1a10','#5a3018','#8a3a18','#c8a038','#e8d8a8','#3a3a8a','#a03060'];
+const GANG_HS=['short','spiky','flat','slick','long','curly','wavy','bald','mohawk'];
+function mkBag(items){let b=[];return()=>{if(!b.length){b=items.slice();for(let i=b.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[b[i],b[j]]=[b[j],b[i]];}}return b.pop();};}
+const nextGangH=mkBag(GANG_H),nextGangSkin=mkBag(GANG_SKIN),nextGangHair=mkBag(GANG_HAIR),nextGangHs=mkBag(GANG_HS),nextGangBeard=mkBag([0,0,1]);
+function rollGangLook(){return{skin:nextGangSkin(),hs:nextGangHs(),hair:nextGangHair(),beard:!!nextGangBeard()};}
+function gangLookKey(type,look,weap){return type+'_v_'+look.skin+'_'+look.hs+'_'+look.hair+(look.beard?'_b':'')+(weap?'_'+weap:'');}
+function ensureGangSprites(type,look,weap){const key=gangLookKey(type,look,weap);if(!SPR[key]){const ov={skin:look.skin,hair:look.hair,hs:look.hs};if('beard' in look)ov.beard=look.beard;buildCharSprites(key,1,weap||null,type,ov);}return key;}
+function dressGang(e){e.sc=nextGangH();e.look=rollGangLook();}
 const BOSSES=[
   {name:'NUNCHUCK NICK',kind:'nunchuck',hp:150,spd:1.0,armor:5,coin:30,cd:50,
     pal:{skin:'#f8b878',skinD:'#c07848',hair:'#101010',shirt:'#282828',shirtL:'#484848',pants:'#282828',shoe:'#101010',band:'#f8d800'}},
@@ -810,8 +825,9 @@ function spawnEnemy(type){
   let side=Math.random()<.5?-1:1;let x=side<0?rc-20:rc+VW+20;
   if(x<-10){side=1;x=rc+VW+20;}if(x>WORLD+10){side=-1;x=rc-20;}
   const hp=Math.round(T.hp*sc);
-  enemies.push({x,y:rand(GTOP+8,GBOT-8),z:0,vx:0,vz:0,face:-side,hp,max:hp,T,st:'walk',tm:0,anim:(Math.random()*16)|0,
-    cd:50+Math.random()*60,hits:0,hitT:0,inv:0,pal:T.pal,key:T.key,sc:1,off:rand(-22,22),dead:false});
+  const e={x,y:rand(GTOP+8,GBOT-8),z:0,vx:0,vz:0,face:-side,hp,max:hp,T,st:'walk',tm:0,anim:(Math.random()*16)|0,
+    cd:50+Math.random()*60,hits:0,hitT:0,inv:0,pal:T.pal,key:T.key,sc:1,off:rand(-22,22),dead:false};
+  dressGang(e);enemies.push(e);
 }
 function spawnBoss(){
   const B=BOSSES[mapIdx];const fromRight=hero.x<WORLD-80;const x=fromRight?Math.min(WORLD+20,rc+VW+24):Math.max(-20,rc-24);
@@ -1342,29 +1358,31 @@ function spriteName(f){
   }else{if(f.st==='windup')return'punchW';if(f.st==='attack')return'punch';}
   return f.st==='walk'?walkN:idleN;
 }
-function drawSpr(s,x,y,face,alpha){const img=face>0?s[0]:s[1],ox=face>0?s[2]:img.width-s[2];if(alpha!=null&&alpha<1)ctx.globalAlpha=alpha;
-  ctx.drawImage(img,x-ox,y-s[3]);ctx.globalAlpha=1;}
+function drawSpr(s,x,y,face,alpha,sc){const img=face>0?s[0]:s[1],ox=face>0?s[2]:img.width-s[2];if(alpha!=null&&alpha<1)ctx.globalAlpha=alpha;
+  if(sc&&sc!==1){ctx.imageSmoothingEnabled=false;ctx.drawImage(img,Math.round(x-ox*sc),Math.round(y-s[3]*sc),Math.round(img.width*sc),Math.round(img.height*sc));}
+  else ctx.drawImage(img,x-ox,y-s[3]);ctx.globalAlpha=1;}
 function drawStars(x,y,s){for(let k=0;k<3;k++){const a=frame/9+k*2.094,sx=Math.round(x+Math.cos(a)*12*s),sy=Math.round(y+Math.sin(a)*4*s);
   R(sx-2,sy,5,1,'#ffe040');R(sx,sy-2,1,5,'#ffe040');R(sx-1,sy-1,3,3,'#fff8c0');}}
 function fighterKey(f){if(f.hero){const w=heldW();return w&&WEAPONS[w].hand?'hero_'+w:'hero';}
   if(f.boss&&!f.armed&&f.boss.kind!=='titan')return f.key+'u';
+  if(f.look&&!f.boss)return ensureGangSprites(f.T.key,f.look,f.weap?f.weap.type:null);
   if(!f.boss&&f.weap&&SPR[f.key+'_'+f.weap.type])return f.key+'_'+f.weap.type;return f.key;}
 function drawElectric(x,y,h){for(let k=0;k<3;k++){let px=x+((Math.random()*24)|0)-12,py=y-((Math.random()*h)|0);
   for(let s=0;s<4;s++){const nx=px+((Math.random()*8)|0)-4,ny=py+3+((Math.random()*3)|0);R(Math.min(px,nx),py,Math.abs(nx-px)+1,1,k?'#80e0ff':'#ffffff');R(nx,py,1,ny-py,k?'#80e0ff':'#ffffff');px=nx;py=ny;}}}
 function drawFighter(f){
   const set=SPR[fighterKey(f)];if(!set)return;
   if(f.dead&&f.z===0&&f.tm<40&&(f.tm>>2)&1)return;
-  const n=spriteName(f),s=set[n]||set.idle0,sc=f.sc||1,x=scrX(f.x)+(f.st==='stunned'?((frame&2)?1:-1):0),gy=scrY(f.y),y=gy-Math.round(f.z*SX),d=f.face;
+  const n=spriteName(f),s=set[n]||set.idle0,sc=f.sc||1,drawSc=(f.boss||f.hero)?1:sc,x=scrX(f.x)+(f.st==='stunned'?((frame&2)?1:-1):0),gy=scrY(f.y),y=gy-Math.round(f.z*SX),d=f.face;
   const alpha=f.hero&&f.inv>0&&f.st!=='hurt'&&f.st!=='down'&&(f.inv>>2)&1?0.4:1;
-  drawSpr(s,x,y,d,alpha);
-  if(f.hitT>46&&!f.hero){ctx.globalCompositeOperation='lighter';ctx.globalAlpha=0.45;drawSpr(s,x,y,d);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';}
+  drawSpr(s,x,y,d,alpha,drawSc);
+  if(f.hitT>46&&!f.hero){ctx.globalCompositeOperation='lighter';ctx.globalAlpha=0.45;drawSpr(s,x,y,d,null,drawSc);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';}
   if(f.st==='dizzy')drawStars(x,y-60*sc,sc);
-  if(f.st==='stunned'){ctx.globalCompositeOperation='lighter';ctx.globalAlpha=(frame>>1)&1?0.5:0.2;drawSpr(s,x,y,d);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';drawElectric(x,y-4,54*sc);}
+  if(f.st==='stunned'){ctx.globalCompositeOperation='lighter';ctx.globalAlpha=(frame>>1)&1?0.5:0.2;drawSpr(s,x,y,d,null,drawSc);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';drawElectric(x,y-4,54*sc);}
   if(!f.boss&&!f.hero){
-    if((f.st==='aimT'||(f.st==='windup'&&f.weap))&&(frame>>2)&1)text('!',x,y-74,'#ff4040',2,'center');
-    if(f.st==='aimT'){const x0=x+d*28,ly=y-37;for(let xx=x0;d>0?xx<SW:xx>0;xx+=d*7)R(xx,ly,4,1,(frame>>1)&1?'#ff2020':'#ff9090');}
-    if(f.st==='fireB'&&f.tm%5<3){const mx=x+d*30;R(mx-3,y-40,7,6,'#ffe040');R(mx-1,y-39,3,4,'#ffffff');}
-    if(f.st==='windup'&&f.weap&&f.weap.type==='taser'&&(frame&2)){const hx=x+d*14;R(hx-1,y-40,1,4,'#80e0ff');R(hx+2,y-42,1,4,'#ffffff');R(hx-3,y-37,4,1,'#80e0ff');}}
+    if((f.st==='aimT'||(f.st==='windup'&&f.weap))&&(frame>>2)&1)text('!',x,y-Math.round(62*sc)-12,'#ff4040',2,'center');
+    if(f.st==='aimT'){const x0=x+d*Math.round(28*sc),ly=y-Math.round(37*sc);for(let xx=x0;d>0?xx<SW:xx>0;xx+=d*7)R(xx,ly,4,1,(frame>>1)&1?'#ff2020':'#ff9090');}
+    if(f.st==='fireB'&&f.tm%5<3){const mx=x+d*Math.round(30*sc);R(mx-3,y-Math.round(40*sc),7,6,'#ffe040');R(mx-1,y-Math.round(39*sc),3,4,'#ffffff');}
+    if(f.st==='windup'&&f.weap&&f.weap.type==='taser'&&(frame&2)){const hx=x+d*Math.round(14*sc);R(hx-1,y-Math.round(40*sc),1,4,'#80e0ff');R(hx+2,y-Math.round(42*sc),1,4,'#ffffff');R(hx-3,y-Math.round(37*sc),4,1,'#80e0ff');}}
   if(f.hero&&f.st==='clinch'&&grabCount<=3)text('PUNCH:HIT  KICK:THROW',x,y-72,'#ffe040',1,'center');
   if(f.hero&&f.st==='fire'&&f.tm<6){const w=heldW()||f.lastW;const mx=x+d*(w==='shotgun'?36:30),my=y-(w==='shotgun'?40:38);R(mx-4,my,9,7,'#ffe040');R(mx-2,my+1,5,5,'#ffffff');}
   if(f.boss&&f.armed){const B=f.boss;
@@ -1375,7 +1393,7 @@ function drawFighter(f){
     if(f.st==='tele'&&(frame>>2)&1)text('!',x,y-58*sc-14,'#ff4040',2,'center');
     if(f.st==='tele'&&f.atk==='aim'){const x0=x+d*30,gy2=y-35;for(let xx=x0;d>0?xx<SW:xx>0;xx+=d*7)R(xx,gy2,4,1,(frame>>1)&1?'#ff2020':'#ff9090');}}
   if(f.st==='down'&&f.z===0&&(!f.hero||f.hp>0))drawStars(x-d*12*sc,y-14*sc,sc);
-  if(!f.hero&&!f.boss&&f.hitT>0&&f.st!=='down'){const w=Math.max(0,Math.round(22*f.hp/f.max));R(x-12,y-62,24,4,OUTL);R(x-11,y-61,22,2,'#601010');R(x-11,y-61,w,2,'#f84040');}
+  if(!f.hero&&!f.boss&&f.hitT>0&&f.st!=='down'){const w=Math.max(0,Math.round(22*f.hp/f.max)),by=y-Math.round(62*sc);R(x-12,by,24,4,OUTL);R(x-11,by+1,22,2,'#601010');R(x-11,by+1,w,2,'#f84040');}
 }
 const OBJ_SPR={dynamite:'dynamite',bomb:'bombpack'};
 function drawObjAt(type,x,y){const s=OSPR[OBJ_SPR[type]||type];if(s)ctx.drawImage(s[0],x-s[2],y-s[3]);}
@@ -1512,11 +1530,23 @@ if(QS.has('map')){const n=clamp((parseInt(QS.get('map'))||1)-1,0,6);hero=newHero
   if(QS.has('rich'))money=500;enterMap(n,'left');if(QS.has('boss'))toSpawn=[];state='play';}
 requestAnimationFrame(loop);
 window.__cb={get state(){return state},newGame,openShop,get hero(){return hero},setMoney:v=>{money=v},get enemies(){return enemies},get shots(){return shots},get fx(){return fx},
-  get objs(){return objs},get mapIdx(){return mapIdx},get mapState(){return mapState},enterMap,spawnBoss,
+  get objs(){return objs},get mapIdx(){return mapIdx},get mapState(){return mapState},enterMap,spawnEnemy,spawnBoss,
   beatBoss:()=>{const b=enemies.find(e=>e.boss);if(b){b.hp=1;hurtEnemy(b,5,1,'punch');}},
   clearGang:()=>{toSpawn=[];enemies=enemies.filter(e=>e.boss);},
-  testEnemy:(type,dx,dy,frozen=true)=>{const T=ETYPES[type];const e={x:hero.x+dx,y:hero.y+dy,z:0,vx:0,vz:0,face:dx>0?-1:1,hp:T.hp,max:T.hp,T,st:'idle',tm:0,anim:0,cd:999,hits:0,hitT:0,inv:0,
-    pal:T.pal,key:T.key,sc:1,off:0,dead:false,frozen};enemies.push(e);return enemies.length-1;},
+  testEnemy:(type,dx,dy,frozen=true,look,sc)=>{const T=ETYPES[type];const e={x:hero.x+dx,y:hero.y+dy,z:0,vx:0,vz:0,face:dx>0?-1:1,hp:T.hp,max:T.hp,T,st:'idle',tm:0,anim:0,cd:999,hits:0,hitT:0,inv:0,
+    pal:T.pal,key:T.key,sc:sc||1,off:0,dead:false,frozen};if(look)e.look=look;enemies.push(e);return enemies.length-1;},
+  lineupGang:()=>{enemies=[];lastHit=null;bannerT=0;const L=[
+    {type:'punk',sc:0.85,skin:'#f6d2b0',hs:'short',hair:'#141414'},
+    {type:'frat',sc:1,skin:'#8a4e2c',hs:'curly',hair:'#2a1a10'},
+    {type:'bruiser',sc:1.15,skin:'#e2a878',hs:'wavy',hair:'#5a3018'},
+    {type:'punk',sc:1.15,skin:'#6a3820',hs:'flat',hair:'#c8a038'},
+    {type:'frat',sc:0.85,skin:'#c88858',hs:'slick',hair:'#8a3a18'},
+    {type:'bruiser',sc:1,skin:'#efc09a',hs:'long',hair:'#141414',beard:true},
+    {type:'punk',sc:1,skin:'#a86840',hs:'spiky',hair:'#a03060'},
+    {type:'frat',sc:1.15,skin:'#f6d2b0',hs:'curly',hair:'#5a3018'},
+    {type:'bruiser',sc:0.85,skin:'#6a3820',hs:'bald',hair:'#141414',beard:true}];
+    L.forEach((v,i)=>{const T=ETYPES[v.type],col=i%5,row=i<5?0:1,e={x:hero.x+28+col*30+(row?14:0),y:hero.y+(row?-14:12),z:0,vx:0,vz:0,face:-1,hp:T.hp,max:T.hp,T,st:'idle',tm:0,anim:(i*7)%16,cd:999,hits:0,hitT:0,inv:0,
+      pal:T.pal,key:T.key,sc:v.sc,look:{skin:v.skin,hs:v.hs,hair:v.hair,beard:!!v.beard},off:0,dead:false,frozen:true};enemies.push(e);});return enemies.length;},
   testBoss:(i,dx,dy)=>{const sv=mapIdx;mapIdx=i;spawnBoss();mapIdx=sv;const b=enemies[enemies.length-1];b.x=hero.x+dx;b.y=hero.y+dy;b.st='walk';b.frozen=true;b.face=dx>0?-1:1;return enemies.length-1;},
   startFade,get adBusy(){return adBusy},finishAdBreak,AD_FAIL_MS,
   get runDir(){return runDir},get touchKeys(){return Object.assign({},TK)},get frame(){return frame},dpadMap,get layout(){return LAYOUT},

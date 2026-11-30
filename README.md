@@ -11,3 +11,5 @@ v3: thrown objects now hit enemies reliably, plus all-new 16-bit style graphics:
 v4: double-tap left/right to run (running punch/kick = dash attack), walk into a thug to grab him (punch = knees/headbutt, kick = throw), throw bad guys into other bad guys, pick up the weapons bosses drop (nunchucks, knife, dynamite, bombs, pistol, shotgun), and a much bigger analog-style D-pad.
 
 v5: tasers, pistols and uzis lie around every map (more on later maps). You can grab them — and so can the gang. Armed thugs flash a red "!" (and an aim line for guns) before they attack, and drop the weapon when knocked down or kicked.
+
+v6: Google ads between maps, and regular gang members now vary in height and appearance.
