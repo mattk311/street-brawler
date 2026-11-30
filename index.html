@@ -6,7 +6,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#000000">
-<title>City Brawl</title>
+<title>Street Brawler</title>
+<meta name="application-name" content="Street Brawler">
+<meta name="apple-mobile-web-app-title" content="Street Brawler">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <style>
 html,body{margin:0;padding:0;background:#000;width:100%;height:100%;overflow:hidden;touch-action:none;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;font-family:monospace}
@@ -1463,6 +1468,10 @@ window.__cb={get state(){return state},newGame,openShop,get hero(){return hero},
   knockBoss:()=>{const b=enemies.find(e=>e.boss);if(b){b.frozen=false;knock(b,1,false);}return b;},
   giveWeapon:(type)=>{const o={type,weapon:true,ammo:WEAPONS[type].ammo,x:hero.x,y:hero.y,z:0,vx:0,vz:0,st:'held',hitList:[]};objs.push(o);hero.hold=o;hero.st='idle';return o;},
   giveObj:(type)=>{const o={type,x:hero.x,y:hero.y,z:0,vx:0,vz:0,st:'held',hitList:[]};objs.push(o);hero.hold=o;hero.st='idle';return o;}};
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{});});
+}
 </script>
 </body>
 </html>

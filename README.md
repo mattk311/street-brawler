@@ -2,6 +2,8 @@
 
 A 16-bit-style, River City Ransom-inspired brawler that runs in the browser. Play: https://mattk311.github.io/street-brawler/
 
+The site is an installable web app (PWA): it can open full screen, and a service worker caches the game so you can keep playing offline after the first visit. Privacy policy: https://mattk311.github.io/street-brawler/privacy.html
+
 v2: 7 connected maps (Downtown, Riverside Park, Back Alley, Harbor Docks, Neon Mall, Subway, Gang Hideout), a boss on each map, shops, and saved progress.
 
 v3: thrown objects now hit enemies reliably, plus all-new 16-bit style graphics: bigger shaded sprites, parallax backgrounds, and a larger HUD and shop.
