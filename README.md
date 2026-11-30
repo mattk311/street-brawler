@@ -5,3 +5,5 @@ A 16-bit-style, River City Ransom-inspired brawler that runs in the browser. Pla
 v2: 7 connected maps (Downtown, Riverside Park, Back Alley, Harbor Docks, Neon Mall, Subway, Gang Hideout), a boss on each map, shops, and saved progress.
 
 v3: thrown objects now hit enemies reliably, plus all-new 16-bit style graphics: bigger shaded sprites, parallax backgrounds, and a larger HUD and shop.
+
+v4: double-tap left/right to run (running punch/kick = dash attack), walk into a thug to grab him (punch = knees/headbutt, kick = throw), throw bad guys into other bad guys, pick up the weapons bosses drop (nunchucks, knife, dynamite, bombs, pistol, shotgun), and a much bigger analog-style D-pad.
