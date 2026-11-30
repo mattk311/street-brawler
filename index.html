@@ -41,7 +41,7 @@ body.touch #dpadHit,body.touch #btns{display:block}
 <div id="mute" title="Mute (M)">&#128266;</div>
 <script>
 'use strict';
-// ===== City Brawl v4 (run, grab, body throws, boss weapons, big D-pad) =====
+// ===== City Brawl v5 (ground tasers & guns for everyone) =====
 // Simulation runs in "units" (same as v2). Rendering maps units -> pixels.
 const GTOP=118,GBOT=214,WORLD=512,GRAV=0.22,SHOPX=180;
 const SX=1.6,SY=0.92,FLOOR0=124,SH=216,BGW=Math.ceil(WORLD*SX)+4;
@@ -233,6 +233,9 @@ function rig(ras,cx,cy,k,C,pose,item){
   if(has('bomb')){const A=P(hF[0],hF[1]-5);ras.disc(A[0],A[1],5*k,tones('#2a2a34'),rimc);}
   if(has('bombLow')){const A=P(hF[0]+3,hF[1]);ras.disc(A[0],A[1],5*k,tones('#2a2a34'),rimc);}
   if(has('pistol')){cap([hF[0]-0.5,hF[1]],[hF[0]+u[0]*7,hF[1]+u[1]*7-0.6],1.5,dark,true);cap([hF[0]+0.5,hF[1]],[hF[0]-0.5,hF[1]+3],1.2,dark,true);}
+  if(has('taser')){cap([hF[0]-0.5,hF[1]],[hF[0]+u[0]*6.5,hF[1]+u[1]*6.5],1.7,tones('#f0d020'),true);cap([hF[0]+u[0]*6.5,hF[1]+u[1]*6.5],[hF[0]+u[0]*8,hF[1]+u[1]*8],1.1,tones('#303038'),true);}
+  if(has('uzi')){cap([hF[0]-u[0]*1.5,hF[1]-u[1]*1.5],[hF[0]+u[0]*8.5,hF[1]+u[1]*8.5-0.4],1.8,dark,true);cap([hF[0]+u[0]*2,hF[1]+u[1]*2],[hF[0]+u[0]*2+0.3,hF[1]+u[1]*2+5],1.1,dark,true);}
+  if(has('uziDown')){cap(hF,[hF[0]+0.8,hF[1]+8],1.7,dark,true);cap([hF[0]+0.4,hF[1]+3],[hF[0]-3.5,hF[1]+3.5],1,dark,true);}
   if(has('pistolDown'))cap(hF,[hF[0]+0.6,hF[1]+6],1.4,dark,true);
   if(has('shotgun'))cap([hF[0]-u[0]*1,hF[1]-u[1]*1],[hF[0]+u[0]*15,hF[1]+u[1]*15],1.35,dark,true);
   arm(shF,eF,hF,false,true);
@@ -279,6 +282,8 @@ function bossItem(kind,pose){
     case 'bomb':return pose==='hold'||pose==='hold1'?'bomb':pose==='crouch'?'bombLow':null;
     case 'pistol':return pose==='aim'||pose==='punch'?'pistol':(pose.startsWith('down')||pose==='fall'||pose.startsWith('hurt'))?null:'pistolDown';
     case 'shotgun':return pose.startsWith('gun')?'shotgun':null;
+    case 'taser':return pose==='down'||pose==='fall'?null:'taser';
+    case 'uzi':return pose==='aim'||pose==='punch'?'uzi':(pose==='down'||pose==='fall'||pose.startsWith('hurt'))?null:'uziDown';
   }return null;}
 const SPR={};
 function buildCharSprites(key,k,kind,base){
@@ -316,6 +321,8 @@ function buildObjSprites(){
   OSPR.shotgun=mkSpr(32,10,16,8,r=>{r.cap(10,4,30,4,1.4,tones('#40404a'),rim);r.cap(11,6,20,6,1.3,tones('#6a4a2a'),rim);r.poly([[1,5],[11,3],[12,7],[3,9]],tones('#8a5a2a'));});
   OSPR.dynamite=mkSpr(22,12,11,10,r=>{for(let i=0;i<3;i++)r.cap(4,3+i*3,16,3+i*3,1.6,tones('#d82020'),rim);r.rect(9,2,1,8,u32('#f0d0a0'));r.cap(16,4,20,1,0.6,tones('#c0c0c0'));});
   OSPR.bombpack=mkSpr(22,16,11,14,r=>{r.disc(7,9,5,tones('#2c2c38'),rim);r.disc(15,9,5,tones('#2c2c38'),rim);r.disc(11,6,5,tones('#34343f'),rim);r.disc(9,4,1.2,tones('#b0b0c0'));});
+  OSPR.taser=mkSpr(18,12,9,10,r=>{r.cap(3,6,12,6,2.6,tones('#f0d020'),rim);r.rect(5,5,6,1,u32('#303038'));r.cap(12,6,15,6,1.4,tones('#303038'),rim);r.rect(15,3,1,2,u32('#80e0ff'));r.rect(15,8,1,2,u32('#80e0ff'));});
+  OSPR.uzi=mkSpr(22,14,11,12,r=>{r.cap(3,4,19,4,2.2,tones('#3a3a44'),rim);r.cap(9,5,9,12,1.6,tones('#2a2a30'),rim);r.cap(5,5,3,9,1.6,tones('#3a3a44'),rim);r.rect(18,3,1,1,u32('#e0e0e0'));});
   OSPR.shadow=(()=>{const c=document.createElement('canvas');c.width=40;c.height=8;const x=c.getContext('2d');x.fillStyle='rgba(0,0,0,0.38)';
     for(let y=0;y<8;y++){const hw=Math.round(20*Math.sqrt(1-((y-3.5)/4)**2));x.fillRect(20-hw,y,hw*2,1);}return c;})();
 }
@@ -326,7 +333,9 @@ function buildAllSprites(){buildObjSprites();
   kinds.forEach((kd,i)=>buildCharSprites('boss'+i,i===6?2:1,kd));
   // v4: unarmed bosses (weapon knocked away) and the hero carrying a boss weapon in hand
   for(let i=0;i<6;i++){buildCharSprites('boss'+i+'u',1,null,'boss'+i);}
-  for(const kd of['nunchuck','knife','pistol','shotgun'])buildCharSprites('hero_'+kd,1,kd,'hero');
+  for(const kd of['nunchuck','knife','pistol','shotgun','taser','uzi'])buildCharSprites('hero_'+kd,1,kd,'hero');
+  // v5: gang members carrying a ground weapon
+  for(const g of['punk','frat','bruiser'])for(const kd of['pistol','taser','uzi'])buildCharSprites(g+'_'+kd,1,kd,g);
   spritesReady=true;}
 // ================= backgrounds: far (parallax 0.3), back (1.0), fg (1.2) =================
 const FARW=620,FGW=Math.ceil(BGW*1.2)+40,WB=116;
@@ -526,6 +535,7 @@ const sfx={
   knife(){tone(1400,0.12,'triangle',0.2,0,0,500);},
   alert(){tone(880,0.07,'square',0.14);},
   fuse(){noise(0.04,0.06,0,0,5000);},
+  zap(){if(!AC)return;const t=AC.currentTime;for(let i=0;i<5;i++)tone(1800+Math.random()*900,0.04,'sawtooth',0.12,t+i*0.035,0,600);noise(0.2,0.25,t,0,4000);},
   over(){if(!AC)return;const t=AC.currentTime;[392,330,262,196].forEach((f,i)=>tone(f,0.25,'triangle',0.3,t+i*0.22));},
   win(){if(!AC)return;const t=AC.currentTime;[523,523,523,659,784,659,784,1047].forEach((f,i)=>tone(f,0.16,'square',0.18,t+i*0.13));}
 };
@@ -673,7 +683,15 @@ const BOSSES=[
 const OBJDMG={trash:15,crate:16,pipe:13,rock:12,nunchuck:14,knife:18};
 // v4 boss weapons the hero can pick up. ammo = shots/uses (Infinity = melee weapon kept until thrown or map change)
 const WEAPONS={nunchuck:{name:'NUNCHUCKS',ammo:Infinity,hand:true},knife:{name:'KNIFE',ammo:Infinity,hand:true},
-  dynamite:{name:'DYNAMITE',ammo:3},bomb:{name:'BOMBS',ammo:3},pistol:{name:'PISTOL',ammo:6,hand:true},shotgun:{name:'SHOTGUN',ammo:4,hand:true}};
+  dynamite:{name:'DYNAMITE',ammo:3},bomb:{name:'BOMBS',ammo:3},pistol:{name:'PISTOL',ammo:6,hand:true},shotgun:{name:'SHOTGUN',ammo:4,hand:true},
+  taser:{name:'TASER',ammo:5,hand:true},uzi:{name:'UZI',ammo:12,hand:true}};
+// v5 ground weapons (placed on every map, restocked on each visit) - usable by the hero AND by gang members
+const GANG_W=['taser','pistol','uzi'];
+const GROUND_N=[2,2,3,3,4,4,5];
+let WEAPON_SEEK_P=0.005; // per-frame chance an unarmed thug decides to go for a nearby ground weapon
+const maxArmed=()=>mapIdx<3?1:2;
+const armedCount=()=>enemies.filter(x=>!x.dead&&!x.boss&&(x.weap||x.seekW)).length;
+const EGUN={pistol:{dmg:10,burst:1,tele:38},uzi:{dmg:6,burst:3,tele:44}};
 const RUN_DBL=16; // frames (~250ms) between taps for a double-tap run
 const SHOP=[
   {id:'fastP',name:'FAST PUNCH',price:15,desc:'PUNCH TWICE AS FAST'},
@@ -714,6 +732,8 @@ function enterMap(i,side){
   if(hero.hold)hero.hold=null;hero.grabE=null;runDir=0;
   const types=['trash','crate','pipe','rock'];objs=[];
   for(let k=0;k<5;k++)objs.push(mkObj(types[(k+i)%4],60+k*90+rand(-20,20),rand(GTOP+8,GBOT-8)));
+  {const n=GROUND_N[i],pool=i<3?['taser','pistol']:['taser','pistol','uzi'];
+   for(let k=0;k<n;k++){const t=pool[(k+i)%pool.length],o=mkObj(t,95+k*(380/n)+rand(-12,12),rand(GTOP+10,GBOT-10));o.weapon=true;o.ammo=WEAPONS[t].ammo;objs.push(o);}}
   if(ms.cleared){const g=M.gang;toSpawn=[g[0],g[1]];}else toSpawn=[...M.gang];
   ms.visited=true;bossPending=!ms.beaten;bossSpawned=false;bossT=0;
   hero.x=side==='left'?16:WORLD-16;hero.face=side==='left'?1:-1;hero.z=0;hero.vz=0;hero.st='idle';
@@ -775,8 +795,24 @@ function startAtk(k){const h=hero;h.st=k;h.tm=0;
   else if(k==='throw'){h.dur=h.powerT?9:18;h.act=h.powerT?2:7;}
   else if(k==='nswing'){h.dur=h.fastP?17:23;h.act=3;}
   else if(k==='slash'){h.dur=h.fastP?10:15;h.act=h.fastP?3:5;}
-  else if(k==='fire'){h.dur=heldW()==='shotgun'?26:14;h.act=3;}
-  if(k!=='throw'&&k!=='fire')sfx.swing();}
+  else if(k==='fire'){const w=heldW();h.dur=w==='shotgun'?26:w==='uzi'?22:14;h.act=3;}
+  else if(k==='zap'){h.dur=18;h.act=5;}
+  if(k!=='throw'&&k!=='fire'&&k!=='zap')sfx.swing();}
+function zapFx(x1,x2,y,z){fx.push({k:'zap',x:x1,x2,y,z,t:9});}
+function heroZap(){const h=hero;sfx.zap();let best=null,bd=99;
+  for(const e of enemies){if(e.dead||e.st==='down'||e.st==='thrown'||e.st==='grabbed'||e.st==='enter'&&(e.x<0||e.x>WORLD))continue;
+    const sc=e.sc||1,dx=(e.x-h.x)*h.face;if(dx>-4&&dx<28+(sc-1)*8&&Math.abs(e.y-h.y)<9+(sc-1)*3&&dx<bd){bd=dx;best=e;}}
+  zapFx(h.x+h.face*14,best?best.x:h.x+h.face*26,h.y,h.z+20);
+  if(best){hurtEnemy(best,4,h.face,'zap');hitstop=3;}
+  useAmmo();}
+function stunHero(d,dir){const h=hero;if(h.inv>0||h.st==='down'||h.st==='grabbed'||h.st==='stunned')return false;
+  if(h.grabE)releaseGrab();runDir=0;dropHeld();
+  h.hp-=d;if(GOD)h.hp=Math.max(1,h.hp);sfx.zap();sfx.hurt();hitstop=Math.max(hitstop,3);shake=Math.max(shake,3);spark(h.x,h.y,h.z+22);
+  if(h.hp<=0){h.hp=0;h.st='down';h.vz=2.4;h.z=Math.max(h.z,0.01);h.vx=dir*1.6;overTimer=110;music.stop();return true;}
+  h.st='stunned';h.tm=48;h.vx=0;pop(h.x,h.y-50,'ZZZAP!','#80e0ff');return true;}
+function dropGangWeapon(e,dir){if(!e||!e.weap)return;const w=e.weap;e.weap=null;e.seekW=null;
+  objs.push({type:w.type,weapon:true,ammo:w.ammo,x:clamp(e.x+dir*6,8,WORLD-8),y:clamp(e.y+rand(-3,3),GTOP+2,GBOT-2),z:22,vx:dir*1.1,vz:2.4,st:'bounce',hitList:[]});
+  pop(e.x,e.y-48,'DROPPED IT!','#ffe040');}
 function meleeHit(a,reach,dmg,kind){let any=false;
   for(const e of enemies){if(e.st==='down'||e.st==='getup'||e.st==='thrown'||e.st==='grabbed'||e.st==='enter'&&e.x<0)continue;
     const rr=reach+((e.sc||1)-1)*8,dx=(e.x-a.x)*a.face;
@@ -800,11 +836,12 @@ function weaponAct(){const h=hero,w=h.hold,t=w.type,f=h.face;
 // ---- grab (v4) ----
 function grabbable(e){if(e.dead||e.remove)return false;
   if(e.boss)return e.boss.kind!=='titan'&&e.st==='dizzy';
-  return e.st==='walk'||e.st==='idle'||e.st==='hurt'||e.st==='recover';}
+  return e.st==='walk'||e.st==='idle'||e.st==='hurt'||e.st==='recover'||e.st==='stunned';}
 function grabTarget(mx){const h=hero;if(h.z>0)return null;let best=null,bd=99;
   for(const e of enemies){if(!grabbable(e))continue;const sc=e.sc||1,dx=(e.x-h.x)*mx;
     if(dx>2&&dx<15+(sc-1)*6&&Math.abs(e.y-h.y)<6&&dx<bd){bd=dx;best=e;}}return best;}
 function startClinch(e,mx){const h=hero;h.st='clinch';h.tm=0;h.face=mx;h.grabE=e;h.knees=0;h.grabHeldDir=mx;runDir=0;grabCount++;
+  if(!e.boss)dropGangWeapon(e,-mx);
   e.st='grabbed';e.grabT=e.boss?70:110;e.vx=0;e.vz=0;e.z=0;sfx.grab();pop(e.x,e.y-44*(e.sc||1),'GRAB!','#9cf');}
 function releaseGrab(st){const e=hero.grabE;hero.grabE=null;if(e&&e.st==='grabbed'){e.st=st||'hurt';e.tm=10;e.vx=0;}}
 function grabHit(){const h=hero,e=h.grabE;if(!e)return;const last=h.knees>=3,dmg=last?10:6;
@@ -850,6 +887,7 @@ function updHero(){
   for(const [k,d] of [['left',-1],['right',1]])if(P[k]){if(frame-dblT[k]<=RUN_DBL&&!h.grabE)runDir=d;dblT[k]=frame;}
   if(runDir&&!(runDir>0?I.right:I.left))runDir=0;
   if(h.st==='grabbed')return;
+  if(h.st==='stunned'){h.z=0;if(--h.tm<=0){h.st='idle';h.inv=40;}clampH();return;}
   if(h.z>0||h.vz>0){h.vz-=GRAV;h.z+=h.vz;if(h.st==='jump'||h.st==='jkick')h.x+=h.vx;
     if(h.z<=0){h.z=0;h.vz=0;if(h.st==='jump'||h.st==='jkick')h.st='idle';if(h.st==='down'&&Math.abs(h.vx)>2){shake=Math.max(shake,4);sfx.thud();}}}
   if(h.st==='down'){h.x+=h.vx;if(h.z===0)h.vx*=0.8;
@@ -857,11 +895,14 @@ function updHero(){
   if(h.st==='hurt'){h.x+=h.vx;h.vx*=0.85;if(--h.tm<=0)h.st='idle';clampH();return;}
   if(h.st==='clinch'||h.st==='knee'||h.st==='bthrow'){updClinch();clampH();return;}
   if(h.st==='dash'){updDash();clampH();return;}
-  if(['punch','kick','swing','throw','pickup','nswing','slash','fire'].includes(h.st)){h.tm++;
+  if(['punch','kick','swing','throw','pickup','nswing','slash','fire','zap'].includes(h.st)){h.tm++;
+    if(h.st==='fire'&&heldW()==='uzi'&&(h.tm===h.act||h.tm===h.act+5||h.tm===h.act+10)){const f=h.face;sfx.shot();
+      shots.push({k:'hbullet',x:h.x+f*16,y:h.y+rand(-0.6,0.6),z:19,vx:f*7,life:70,dmg:9,hitList:[]});useAmmo();}
     if(h.st==='nswing'){if(h.tm===h.act||h.tm===h.act+6||h.tm===h.act+12){sfx.swing();meleeHit(h,31,h.tm===h.act+12?8:6,h.tm===h.act+12?'kick':'nun');}}
     else if(h.tm===h.act){if(h.st==='punch')meleeHit(h,21,5,'punch');else if(h.st==='kick')meleeHit(h,24,8,'kick');
       else if(h.st==='swing')meleeHit(h,31,11,'pipe');else if(h.st==='slash'){sfx.knife();meleeHit(h,27,10,'pipe');}
-      else if(h.st==='fire'&&h.hold)weaponAct();
+      else if(h.st==='fire'&&h.hold&&heldW()!=='uzi')weaponAct();
+      else if(h.st==='zap'&&h.hold)heroZap();
       else if(h.st==='throw'){const t=heldW();if(t==='dynamite'||t==='bomb')weaponAct();else throwObj();}}
     if(h.tm>=h.dur)h.st='idle';clampH();return;}
   if(h.z>0){
@@ -874,12 +915,12 @@ function updHero(){
     if(h.dashK){h.vz=1.5;h.z=0.01;}sfx.swing();return;}
   const w=heldW();
   if(buf.punch){buf.punch=0;
-    if(h.hold){if(w==='nunchuck')startAtk('nswing');else if(w==='knife')startAtk('slash');else if(w==='pistol'||w==='shotgun')startAtk('fire');
+    if(h.hold){if(w==='nunchuck')startAtk('nswing');else if(w==='knife')startAtk('slash');else if(w==='pistol'||w==='shotgun'||w==='uzi')startAtk('fire');else if(w==='taser')startAtk('zap');
       else{h.rollIt=false;startAtk(h.hold.type==='pipe'?'swing':'throw');}}
     else{const o=nearObj();if(o){h.hold=o;o.st='held';h.st='pickup';h.tm=0;h.dur=8;h.act=99;sfx.grab();
         if(o.weapon)pop(h.x,h.y-50,WEAPONS[o.type].name+'!','#ffe040');}else startAtk('punch');}
     return;}
-  if(buf.kick){buf.kick=0;if(h.hold){if(w==='pistol'||w==='shotgun')startAtk('fire');else{h.rollIt=true;startAtk('throw');}}else startAtk('kick');return;}
+  if(buf.kick){buf.kick=0;if(h.hold){if(w==='pistol'||w==='shotgun'||w==='uzi')startAtk('fire');else if(w==='taser')startAtk('zap');else{h.rollIt=true;startAtk('throw');}}else startAtk('kick');return;}
   if(mx||my){
     const run=runDir&&mx===runDir;
     if(!run&&mx&&!h.hold){const e=grabTarget(mx);if(e){h.grabC=(h.grabC||0)+1;if(h.grabC>=3){h.grabC=0;startClinch(e,mx);return;}}else h.grabC=0;}else h.grabC=0;
@@ -906,6 +947,7 @@ function hurtEnemy(e,dmg,dir,kind){
     e.hp-=dmg;lastHit=e;lastHitT=99999;spark(e.x-dir*3,e.y,e.z+20*e.sc);e.hitT=50;
     if(e.hp<=0){e.hp=0;knock(e,dir,true);bossDefeated(e);return;}
     if(kind==='land'){knock(e,dir,false);return;}
+    if(kind==='zap'){if(!['down','getup','grab','enter','thrown','grabbed'].includes(e.st)){e.st='stunned';e.tm=e.boss.kind==='titan'?18:32;e.pose='hurt';}return;}
     e.armorHits+=kind==='throw'||kind==='dash'||kind==='body'?2:1;
     if(e.armorHits>=e.boss.armor){e.armorHits=0;knock(e,dir,false);return;}
     if(e.boss.kind!=='titan'&&e.flinchCD<=0&&(e.st==='walk'||e.st==='idle'||e.st==='recover')){e.st='hurt';e.tm=e.lvl<3?12:8;e.vx=dir*0.8;e.face=-dir;
@@ -914,6 +956,8 @@ function hurtEnemy(e,dmg,dir,kind){
   e.hp-=dmg;lastHit=e;lastHitT=200;spark(e.x-dir*3,e.y,e.z+20);
   e.hits=e.hitT>0?e.hits+1:1;e.hitT=50;e.face=-dir;
   if(e.hp<=0){e.hp=0;knock(e,dir,true);return;}
+  if(kind==='zap'){dropGangWeapon(e,dir);e.st='stunned';e.tm=60;e.vx=0;sfx.zap();return;}
+  if(e.weap&&(kind==='kick'||kind==='jkick'||kind==='pipe'||kind==='nun'))dropGangWeapon(e,dir); // knock it out of his hands
   if(kind==='throw'||kind==='jkick'||kind==='dash'||kind==='body'||kind==='land'||((kind==='kick'||kind==='pipe')&&e.hits>=2)||e.hits>=4)knock(e,dir,false);
   else{e.st='hurt';e.tm=16;e.vx=dir*1.2;}
 }
@@ -921,19 +965,42 @@ function dropWeapon(e,dir){const k=e.boss.kind;if(!WEAPONS[k])return;e.armed=fal
   const x=clamp(e.x-dir*10,Math.max(10,rc+12),Math.min(WORLD-10,rc+VW-12));
   objs.push({type:k,weapon:true,ammo:WEAPONS[k].ammo,x,y:clamp(e.y+rand(-4,4),GTOP+2,GBOT-2),z:26,vx:-dir*0.8,vz:2.6,st:'bounce',hitList:[]});
   pop(e.x,e.y-58,'DROPPED IT!','#ffe040');}
-function knock(e,dir,dead){if(e.boss&&e.armed&&e.boss.kind!=='titan')dropWeapon(e,dir);e.st='down';e.vz=2.4;e.z=Math.max(e.z,0.01);e.vx=dir*1.8;e.tm=dead?(e.boss?120:70):(e.boss?60:55);e.dead=dead;e.hits=0;
+function knock(e,dir,dead){if(e.boss&&e.armed&&e.boss.kind!=='titan')dropWeapon(e,dir);if(!e.boss)dropGangWeapon(e,dir);e.st='down';e.vz=2.4;e.z=Math.max(e.z,0.01);e.vx=dir*1.8;e.tm=dead?(e.boss?120:70):(e.boss?60:55);e.dead=dead;e.hits=0;
   if(dead){stats.kos++;dropCoins(e);pop(e.x,e.y-38*(e.sc||1),['UGH!','BARF!','OOF!','ARGH!'][(Math.random()*4)|0],'#f8f8f8');sfx.ko();}}
 function bossDefeated(e){const ms=mapState[mapIdx];ms.beaten=true;stats.bosses++;banner='BOSS DEFEATED!';banner2=mapIdx<6?'THE WAY EAST IS OPEN  >>':'';bannerT=180;
   shots=[];music.stop();setTimeout(()=>sfx.win(),300);if(mapIdx===6)victoryT=260;else setTimeout(()=>{if(state==='play'&&!bossAlive())music.start('street',MAP_TR[mapIdx]);},2600);save();}
 function dropCoins(e){const v=e.T.coin,n=Math.min(v,e.boss?10:4),each=Math.floor(v/n);
   for(let i=0;i<n;i++)coins.push({x:e.x,y:e.y,z:14,vx:rand(-1.3,1.3)*(e.boss?1.6:1),vy:rand(-0.5,0.5),vz:rand(2,3.5),v:i<n-1?each:v-each*(n-1),t:0});}
 function enemyStrike(e){const h=hero,dx=(h.x-e.x)*e.face;
+  if(e.weap&&e.weap.type==='taser'){zapFx(e.x+e.face*14,dx>-2&&dx<28&&Math.abs(h.y-e.y)<9?h.x:e.x+e.face*26,e.y,20);sfx.zap();
+    if(dx>-2&&dx<28&&Math.abs(h.y-e.y)<9&&h.z<14&&stunHero(5,e.face)){}
+    if(--e.weap.ammo<=0){e.weap=null;pop(e.x,e.y-48,'OUT OF JUICE!','#c0c0d0');}return;}
   if(dx>-2&&dx<24&&Math.abs(h.y-e.y)<9&&h.z<14)hurtHero(Math.round(e.T.dmg*(1+0.08*mapIdx)),e.face);}
 function ai(e){
   const h=hero;if(e.frozen){e.st='idle';return;}if(e.cd>0)e.cd--;
+  // v5: go get a ground weapon now and then (capped: 1 armed thug on maps 1-3, 2 later)
+  if(!e.weap){
+    if(e.seekW){const o=e.seekW;if(o.st!=='ground'||!objs.includes(o)){e.seekW=null;}
+      else{const dx=o.x-e.x,dy=o.y-e.y;
+        if(Math.abs(dx)<6&&Math.abs(dy)<5){objs.splice(objs.indexOf(o),1);e.weap={type:o.type,ammo:o.ammo};e.seekW=null;e.wcd=50;
+          pop(e.x,e.y-48,o.type==='taser'?'HEH HEH!':'LOCKED & LOADED!','#ff9090');sfx.grab();e.st='idle';return;}
+        if(Math.abs(dx)>1)e.x+=Math.sign(dx)*Math.min(Math.abs(dx),e.T.spd*1.1);if(Math.abs(dy)>1)e.y+=Math.sign(dy)*Math.min(Math.abs(dy),e.T.spd*0.8);
+        e.face=dx<0?-1:1;e.st='walk';return;}}
+    else if(e.age>60&&Math.random()<WEAPON_SEEK_P&&armedCount()<maxArmed()){let best=null,bd=170;
+      for(const o of objs){if(!o.weapon||o.st!=='ground'||!GANG_W.includes(o.type)||enemies.some(x=>x.seekW===o))continue;const d=Math.abs(o.x-e.x)+Math.abs(o.y-e.y);if(d<bd){bd=d;best=o;}}
+      if(best){e.seekW=best;return;}}}
   if(h.st==='down'||h.st==='grabbed'){e.st='idle';e.face=h.x<e.x?-1:1;return;}
+  if(e.weap&&e.weap.type!=='taser'){ // gunman: keep some distance, line up, telegraph, fire
+    const side=e.x<h.x?-1:1,want=72+Math.abs(e.off)*0.6,tx=clamp(h.x+side*want,rc+14,rc+VW-14),dx=tx-e.x,dy=h.y-e.y;let mv=false;
+    if(Math.abs(dx)>3){e.x+=Math.sign(dx)*Math.min(Math.abs(dx),e.T.spd*0.9);mv=true;}
+    if(Math.abs(dy)>1.5){e.y+=Math.sign(dy)*Math.min(Math.abs(dy),e.T.spd*0.7);mv=true;}
+    e.face=h.x<e.x?-1:1;e.st=mv?'walk':'idle';
+    const attackers=enemies.filter(o=>o.st==='windup'||o.st==='attack'||o.st==='aimT'||o.st==='fireB').length,adx=Math.abs(h.x-e.x);
+    if(!(e.wcd>0)&&attackers<(mapIdx<2?1:2)&&Math.abs(h.y-e.y)<4&&adx>34&&adx<150&&h.z<10&&e.x>rc+6&&e.x<rc+VW-6&&h.st!=='stunned'){
+      e.st='aimT';e.tm=Math.max(28,EGUN[e.weap.type].tele-mapIdx*1.5);sfx.alert();}
+    return;}
   const side=e.x<h.x?-1:1;
-  const attackers=enemies.filter(o=>o.st==='windup'||o.st==='attack').length;
+  const attackers=enemies.filter(o=>o.st==='windup'||o.st==='attack'||o.st==='aimT'||o.st==='fireB').length;
   const maxA=mapIdx<2?1:2,close=e.cd<=0&&attackers<maxA;
   const dist=close?18:40+Math.abs(e.off);
   const tx=h.x+side*dist,ty=h.y+(close?0:e.off*0.8);
@@ -941,12 +1008,18 @@ function ai(e){
   if(Math.abs(dx)>2){e.x+=Math.sign(dx)*Math.min(Math.abs(dx),e.T.spd);moving=true;}
   if(Math.abs(dy)>2){e.y+=Math.sign(dy)*Math.min(Math.abs(dy),e.T.spd*0.7);moving=true;}
   e.face=h.x<e.x?-1:1;e.st=moving?'walk':'idle';
-  if(close&&Math.abs(h.x-e.x)<25&&Math.abs(h.y-e.y)<6&&h.z<10){e.st='windup';e.tm=Math.max(9,e.T.wind-mapIdx*1.5);}
+  if(close&&Math.abs(h.x-e.x)<25&&Math.abs(h.y-e.y)<6&&h.z<10&&!(e.weap&&h.st==='stunned')){e.st='windup';e.tm=e.weap?Math.max(20,28-mapIdx):Math.max(9,e.T.wind-mapIdx*1.5);if(e.weap)sfx.alert();}
 }
 function physZ(e){if(e.z>0||e.vz>0){e.vz-=GRAV;e.z+=e.vz;if(e.z<=0){e.z=0;e.vz=0;if(e.st==='down'){shake=Math.max(shake,e.boss?5:2);sfx.thud();}}}}
 function updEnemy(e){
-  if(e.hitT>0)e.hitT--;e.anim++;if(e.st!=='thrown')physZ(e);
+  if(e.hitT>0)e.hitT--;e.anim++;e.age=(e.age||0)+1;if(e.wcd>0)e.wcd--;if(e.st!=='thrown')physZ(e);
   switch(e.st){
+    case 'stunned':if(--e.tm<=0){e.st='walk';e.cd=Math.max(e.cd,20);}break;
+    case 'aimT':e.face=hero.x<e.x?-1:1;if(--e.tm<=0){if(!e.weap){e.st='walk';break;}e.st='fireB';e.tm=0;e.burst=EGUN[e.weap.type].burst;}break;
+    case 'fireB':e.tm++;
+      if(e.weap&&e.burst>0&&e.tm%5===1){const G=EGUN[e.weap.type];sfx.shot();shots.push({k:'bullet',x:e.x+e.face*16,y:e.y,z:19,vx:e.face*5,life:90,dmg:G.dmg});e.burst--;
+        if(--e.weap.ammo<=0){e.weap=null;e.burst=0;pop(e.x,e.y-48,'EMPTY!','#c0c0d0');}}
+      if((e.burst<=0||!e.weap)&&e.tm>10){e.st='recover';e.tm=16;e.wcd=120+Math.random()*80-mapIdx*5;}break;
     case 'grabbed':updGrabbed(e);break;
     case 'thrown':updThrown(e);break;
     case 'hurt':e.x+=e.vx;e.vx*=0.85;if(--e.tm<=0){e.st='walk';e.cd=Math.max(e.cd,20);}break;
@@ -1036,6 +1109,7 @@ function updBoss(e){
     case 'hurt':e.pose='hurt';e.x+=e.vx;e.vx*=0.85;if(--e.tm<=0){e.st='walk';}break;
     case 'down':e.pose='down';e.x+=e.vx;if(e.z===0)e.vx*=0.8;if(e.z===0&&--e.tm<=0){if(e.dead)e.remove=true;else{e.st='getup';e.tm=20;e.pose='crouch';}}break;
     case 'getup':e.pose='crouch';if(--e.tm<=0){if(!e.noDizzy&&B.kind!=='titan'){e.st='dizzy';e.tm=75;e.pose='dizzy';pop(e.x,e.y-58,'DIZZY!','#ffe040');}else{e.st='walk';e.cd=20;}e.noDizzy=false;}break;
+    case 'stunned':e.pose='hurt';if(--e.tm<=0){e.st='walk';e.cd=Math.max(e.cd,10);}break;
     case 'dizzy':e.pose='dizzy';e.x+=Math.sin(e.anim/6)*0.25;if(--e.tm<=0){e.st='walk';e.cd=15;}break;
     case 'grabbed':e.pose='hurt';updGrabbed(e);break;
     case 'thrown':e.pose='down';updThrown(e);break;
@@ -1169,6 +1243,8 @@ function spriteName(f){
   if(f.st==='down')return f.z>0?'fall':'down';
   if(f.st==='thrown')return'fall';
   if(f.st==='grabbed')return(f.anim>>3)&1?'hurt0':'hurt1';
+  if(f.st==='stunned')return(frame>>1)&1?'hurt0':'hurt1';
+  if(f.st==='aimT'||f.st==='fireB')return'aim';
   if(f.boss){const B=f.boss,p=f.pose||'idle';
     if(p==='down')return f.z>0?'fall':'down';
     if(p==='hurt')return(f.anim>>2)&1?'hurt0':'hurt1';
@@ -1189,7 +1265,7 @@ function spriteName(f){
     if(f.st==='knee')return f.tm>=f.act-2?(f.knees>=3?'hbutt':'knee'):'clinch';
     if(f.st==='bthrow')return f.tm>=f.act?'throw':'clinch';
     if(f.st==='nswing')return((f.tm/3)|0)%2?'hold':'punch';
-    if(f.st==='slash')return act?'punch':'punchW';
+    if(f.st==='slash'||f.st==='zap')return act?'punch':'punchW';
     if(f.st==='fire')return w==='shotgun'?'gunFire':'aim';
     if(w==='shotgun'&&f.z===0&&f.st!=='throw')return f.st==='walk'?'gunWalk'+((f.anim>>3)&1):'gunIdle';
     if(w&&WEAPONS[w].hand&&f.st!=='throw'){if(f.z>0)return'jump';return f.st==='walk'?walkN:idleN;}
@@ -1208,15 +1284,24 @@ function drawSpr(s,x,y,face,alpha){const img=face>0?s[0]:s[1],ox=face>0?s[2]:img
 function drawStars(x,y,s){for(let k=0;k<3;k++){const a=frame/9+k*2.094,sx=Math.round(x+Math.cos(a)*12*s),sy=Math.round(y+Math.sin(a)*4*s);
   R(sx-2,sy,5,1,'#ffe040');R(sx,sy-2,1,5,'#ffe040');R(sx-1,sy-1,3,3,'#fff8c0');}}
 function fighterKey(f){if(f.hero){const w=heldW();return w&&WEAPONS[w].hand?'hero_'+w:'hero';}
-  if(f.boss&&!f.armed&&f.boss.kind!=='titan')return f.key+'u';return f.key;}
+  if(f.boss&&!f.armed&&f.boss.kind!=='titan')return f.key+'u';
+  if(!f.boss&&f.weap&&SPR[f.key+'_'+f.weap.type])return f.key+'_'+f.weap.type;return f.key;}
+function drawElectric(x,y,h){for(let k=0;k<3;k++){let px=x+((Math.random()*24)|0)-12,py=y-((Math.random()*h)|0);
+  for(let s=0;s<4;s++){const nx=px+((Math.random()*8)|0)-4,ny=py+3+((Math.random()*3)|0);R(Math.min(px,nx),py,Math.abs(nx-px)+1,1,k?'#80e0ff':'#ffffff');R(nx,py,1,ny-py,k?'#80e0ff':'#ffffff');px=nx;py=ny;}}}
 function drawFighter(f){
   const set=SPR[fighterKey(f)];if(!set)return;
   if(f.dead&&f.z===0&&f.tm<40&&(f.tm>>2)&1)return;
-  const n=spriteName(f),s=set[n]||set.idle0,sc=f.sc||1,x=scrX(f.x),gy=scrY(f.y),y=gy-Math.round(f.z*SX),d=f.face;
+  const n=spriteName(f),s=set[n]||set.idle0,sc=f.sc||1,x=scrX(f.x)+(f.st==='stunned'?((frame&2)?1:-1):0),gy=scrY(f.y),y=gy-Math.round(f.z*SX),d=f.face;
   const alpha=f.hero&&f.inv>0&&f.st!=='hurt'&&f.st!=='down'&&(f.inv>>2)&1?0.4:1;
   drawSpr(s,x,y,d,alpha);
   if(f.hitT>46&&!f.hero){ctx.globalCompositeOperation='lighter';ctx.globalAlpha=0.45;drawSpr(s,x,y,d);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';}
   if(f.st==='dizzy')drawStars(x,y-60*sc,sc);
+  if(f.st==='stunned'){ctx.globalCompositeOperation='lighter';ctx.globalAlpha=(frame>>1)&1?0.5:0.2;drawSpr(s,x,y,d);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';drawElectric(x,y-4,54*sc);}
+  if(!f.boss&&!f.hero){
+    if((f.st==='aimT'||(f.st==='windup'&&f.weap))&&(frame>>2)&1)text('!',x,y-74,'#ff4040',2,'center');
+    if(f.st==='aimT'){const x0=x+d*28,ly=y-37;for(let xx=x0;d>0?xx<SW:xx>0;xx+=d*7)R(xx,ly,4,1,(frame>>1)&1?'#ff2020':'#ff9090');}
+    if(f.st==='fireB'&&f.tm%5<3){const mx=x+d*30;R(mx-3,y-40,7,6,'#ffe040');R(mx-1,y-39,3,4,'#ffffff');}
+    if(f.st==='windup'&&f.weap&&f.weap.type==='taser'&&(frame&2)){const hx=x+d*14;R(hx-1,y-40,1,4,'#80e0ff');R(hx+2,y-42,1,4,'#ffffff');R(hx-3,y-37,4,1,'#80e0ff');}}
   if(f.hero&&f.st==='clinch'&&grabCount<=3)text('PUNCH:HIT  KICK:THROW',x,y-72,'#ffe040',1,'center');
   if(f.hero&&f.st==='fire'&&f.tm<6){const w=heldW()||f.lastW;const mx=x+d*(w==='shotgun'?36:30),my=y-(w==='shotgun'?40:38);R(mx-4,my,9,7,'#ffe040');R(mx-2,my+1,5,5,'#ffffff');}
   if(f.boss&&f.armed){const B=f.boss;
@@ -1273,6 +1358,9 @@ function drawWorld(){
     if(f.k==='spark'){const s=OSPR['spark'+(f.t>7?2:f.t>4?1:0)];ctx.drawImage(s[0],x-s[2],y-s[3]);}
     else if(f.k==='trail'){R(x-3,y-4,6,4,f.t>4?'#ffffff':'#f8a800');}
     else if(f.k==='boom')drawBoom(f);
+    else if(f.k==='zap'){const xa=scrX(f.x),xb=scrX(f.x2),zy=y-6;let px=xa,py=zy;const n=Math.max(2,Math.abs(xb-xa)>>2);
+      for(let s=1;s<=n;s++){const nx=Math.round(xa+(xb-xa)*s/n),ny=zy+((Math.random()*7)|0)-3;R(Math.min(px,nx),Math.min(py,ny),Math.abs(nx-px)+1,Math.abs(ny-py)+1,(s&1)?'#ffffff':'#80e0ff');px=nx;py=ny;}
+      R(xb-3,zy-3,7,7,'rgba(128,224,255,0.6)');}
     else if(f.k==='dust'){const r=Math.round(3+(16-f.t)/2.2);ctx.globalAlpha=Math.min(0.85,f.t/12);R(x-r,y-r-1,r*2,r+1,'#b8ac98');R(x-r+2,y-r-3,r*2-4,2,'#e0d8c8');R(x-r+1,y-1,r*2-2,1,'#8a806e');ctx.globalAlpha=1;}
     else{const yy=Math.round(FLOOR0+(f.y-GTOP)*SY)-Math.max(0,Math.round(((f.y0||f.y)-f.y)));text(f.s,x,y,f.col,1,'center');}}
   if(ms.beaten&&mapIdx<6&&(frame>>4)&1){panel(SW-50,92,46,22,0.6);text('GO',SW-40,96,'#78f878',2);R(SW-14,99,4,8,'#78f878');R(SW-10,101,2,4,'#78f878');}
@@ -1369,6 +1457,9 @@ window.__cb={get state(){return state},newGame,openShop,get hero(){return hero},
   testBoss:(i,dx,dy)=>{const sv=mapIdx;mapIdx=i;spawnBoss();mapIdx=sv;const b=enemies[enemies.length-1];b.x=hero.x+dx;b.y=hero.y+dy;b.st='walk';b.frozen=true;b.face=dx>0?-1:1;return enemies.length-1;},
   get runDir(){return runDir},get touchKeys(){return Object.assign({},TK)},get frame(){return frame},dpadMap,get layout(){return LAYOUT},
   calm:()=>{bossPending=false;toSpawn=[];},
+  setSeekP:v=>{WEAPON_SEEK_P=v;},
+  armEnemy:(i,type,ammo)=>{const e=enemies[i];e.weap={type,ammo:ammo||WEAPONS[type].ammo};return e;},
+  groundWeapon:(type,dx,dy)=>{const o={type,weapon:true,ammo:WEAPONS[type].ammo,x:hero.x+dx,y:hero.y+dy,z:0,vx:0,vz:0,st:'ground',hitList:[]};objs.push(o);return o;},
   knockBoss:()=>{const b=enemies.find(e=>e.boss);if(b){b.frozen=false;knock(b,1,false);}return b;},
   giveWeapon:(type)=>{const o={type,weapon:true,ammo:WEAPONS[type].ammo,x:hero.x,y:hero.y,z:0,vx:0,vz:0,st:'held',hitList:[]};objs.push(o);hero.hold=o;hero.st='idle';return o;},
   giveObj:(type)=>{const o={type,x:hero.x,y:hero.y,z:0,vx:0,vz:0,st:'held',hitList:[]};objs.push(o);hero.hold=o;hero.st='idle';return o;}};
