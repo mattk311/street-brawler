@@ -63,7 +63,7 @@ body.touch #dpadHit,body.touch #btns{display:block}
 <div id="mute" title="Mute (M)">&#128266;</div>
 <script>
 'use strict';
-// ===== City Brawl v10 (CAL COMET flies, downward lasers, alien finale you can walk into) =====
+// ===== City Brawl v11 (CAL COMET aerial lasers at 45 degrees) =====
 // Simulation runs in "units" (same as v2). Rendering maps units -> pixels.
 const GTOP=118,GBOT=214,WORLD=512,GRAV=0.22,SHOPX=180;
 const SX=1.6,SY=0.92,FLOOR0=124,SH=216,BGW=Math.ceil(WORLD*SX)+4;
@@ -982,15 +982,20 @@ function startAtk(k){const h=hero;h.st=k;h.tm=0;
   else if(k==='reload'){h.dur=90;h.act=90;}
   else if(k==='laser'){h.dur=16;h.act=4;}
   if(k!=='throw'&&k!=='fire'&&k!=='zap'&&k!=='copshot'&&k!=='reload'&&k!=='laser')sfx.swing();}
-function fireLaser(down){const h=hero,f=h.face;
-  if(down){h.laserDown=true;const hits=[];
-    for(const e of enemies){if(notTarget(e)||e.st==='grabbed')continue;if((e.z||0)>h.z+8)continue;
-      if(Math.abs(e.x-h.x)<24&&Math.abs(e.y-h.y)<18)hits.push(e);}
-    const zEye=h.z+26;
-    if(!hits.length)fx.push({k:'laser',down:1,x:h.x,y:h.y,z:zEye,x2:h.x,y2:h.y,z2:0,t:18,face:f});
-    for(const e of hits)fx.push({k:'laser',down:1,x:h.x,y:h.y,z:zEye,x2:e.x,y2:e.y,z2:(e.z||0)+14,t:18,face:Math.sign(e.x-h.x)||f});
+function fireLaser(down){const h=hero,f=h.face||1;
+  if(down){h.laserDown=true;
+    // 45° down the way he faces: one world unit forward per unit of height. Screen x and z both scale by SX, so the beam is 45° on screen too.
+    const zEye=h.z+26,hits=[];
+    for(const e of enemies){if(notTarget(e)||e.st==='grabbed')continue;
+      const sc=e.sc||1,fwd=(e.x-h.x)*f,bodyH=32*sc,z0=e.z||0,z1=z0+bodyH;
+      if(fwd<-14||fwd>zEye+14)continue;
+      const beamZ=zEye-fwd;
+      if(beamZ<z0-12||beamZ>z1+12)continue;
+      if(Math.abs(e.y-h.y)>14+(sc-1)*5)continue;
+      hits.push(e);}
+    fx.push({k:'laser',down:1,x:h.x,y:h.y,z:zEye,x2:h.x+f*zEye,y2:h.y,z2:0,t:18,face:f});
     sfx.power();
-    for(const e of hits){const dir=Math.sign(e.x-h.x)||f||1;if(e.boss||e.alien)hurtEnemy(e,42,dir,'laser');else{hurtEnemy(e,999,dir,'finisher');pop(e.x,e.y-46,'K.O.!','#ffe040');}}
+    for(const e of hits){if(e.boss||e.alien)hurtEnemy(e,42,f,'laser');else{hurtEnemy(e,999,f,'finisher');pop(e.x,e.y-46,'K.O.!','#ffe040');}}
     shake=Math.max(shake,6);hitstop=Math.max(hitstop,3);return;}
   const x0=h.x+f*8,x1=f>0?rc+VW+10:rc-10;
   fx.push({k:'laser',x:x0,x2:x1,y:h.y,z:22,t:22,face:f});sfx.power();
