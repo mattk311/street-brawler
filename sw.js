@@ -1,6 +1,6 @@
 /* Street Brawler service worker — caches the game for offline play.
    Bump CACHE when shipping a new game version so old caches are dropped. */
-const CACHE = 'street-brawler-v10-cometfly';
+const CACHE = 'street-brawler-v11-laser45';
 const ASSETS = [
   './',
   './index.html',

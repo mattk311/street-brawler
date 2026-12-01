@@ -326,59 +326,112 @@ test('phone jump button and D-pad both fly and walk Comet', 'fly', async (page) 
   check('D-pad walks him after he lands', walked.z <= 0 && walked.x > landed.x + 4, {landed, walked});
 });
 
-test('aerial eye lasers hit enemies under Comet and only chip a boss', 'fly', async (page) => {
+test('aerial eye lasers fire 45 degrees down the way Comet is facing', 'fly', async (page) => {
   await page.evaluate(() => {
     const cb = window.__cb;
     cb.clearGang(); cb.calm();
     cb.enemies.splice(0, cb.enemies.length);
-    cb.hero.x = 160; cb.hero.y = 170; cb.hero.z = 0; cb.hero.st = 'idle'; cb.hero.face = 1;
-    cb.testEnemy('punk', 0, 0, true);
-    cb.testEnemy('punk', 80, 0, true);
+    cb.hero.x = 140; cb.hero.y = 170; cb.hero.z = 0; cb.hero.st = 'idle'; cb.hero.face = 1;
   });
   await page.keyboard.down('KeyC');
   await sleep(700);
   const flying = await snap(page);
+  await page.evaluate(() => {
+    const cb = window.__cb, h = cb.hero;
+    cb.enemies.splice(0, cb.enemies.length);
+    const zEye = h.z + 26, on = zEye - 18;
+    cb.testEnemy('punk', 0, 0, true);
+    cb.testEnemy('punk', on * h.face, 0, true);
+    cb.testEnemy('punk', on * h.face * 0.35, 0, true);
+    h._aim = { x: h.x, z: h.z, face: h.face, on };
+  });
   await page.keyboard.press('KeyX');
-  await sleep(80);
+  await sleep(100);
   const after = await page.evaluate(() => {
-    const cb = window.__cb;
+    const cb = window.__cb, h = cb.hero, aim = h._aim;
     const punks = cb.enemies.filter(e => !e.boss && !e.alien);
-    const down = !!(cb.hero && cb.hero.laserDown) || (cb.fx || []).some(f => f.k === 'laser' && f.down);
+    const beam = (cb.fx || []).find(f => f.k === 'laser' && f.down);
+    const run = beam ? (beam.x2 - beam.x) * beam.face : null;
+    const drop = beam ? beam.z - beam.z2 : null;
+    const at = (fwd) => punks.find(e => Math.abs((e.x - aim.x) * aim.face - fwd) < 14);
     return {
-      z: cb.hero.z, st: cb.hero.st,
-      under: punks.find(e => Math.abs(e.x - 160) < 30),
-      side: punks.find(e => Math.abs(e.x - 240) < 30),
-      down
+      z: h.z, st: h.st, face: h.face,
+      under: at(0), on: at(aim.on), off: at(aim.on * 0.35),
+      beam: beam && { run, drop, face: beam.face }
     };
   });
-  check('the air shot is a downward laser while he is flying', flying.z > 40 && flying.st === 'fly' && after.down, { flying, after });
-  check('the gang member underneath is K.O.ed', after.under && (after.under.dead || after.under.hp <= 0), after);
-  check('a gang member off to the side is not hit by the downward beam', after.side && !after.side.dead && after.side.hp > 0, after);
+  check('the air shot is a 45 degree beam while he is flying', flying.z > 40 && flying.st === 'fly' && after.beam && after.beam.face === 1 && Math.abs(after.beam.run - after.beam.drop) < 0.01 && after.beam.run > 40, { flying, after });
+  check('a punk on the 45 degree line is K.O.ed', after.on && (after.on.dead || after.on.hp <= 0), after);
+  check('a punk directly underneath is not hit', after.under && !after.under.dead && after.under.hp > 0, after);
+  check('a punk off the 45 degree line is not hit', after.off && !after.off.dead && after.off.hp > 0, after);
 
   await page.keyboard.up('KeyC');
-  await sleep(1200);
+  await sleep(400);
+  await page.evaluate(() => {
+    const h = window.__cb.hero;
+    h.face = -1; h.x = 360; h.y = 170; h.z = 0; h.vz = 0; h.st = 'idle';
+    window.__cb.enemies.splice(0, window.__cb.enemies.length);
+  });
+  await page.keyboard.down('KeyC');
+  await sleep(700);
+  await page.evaluate(() => {
+    const cb = window.__cb, h = cb.hero;
+    cb.enemies.splice(0, cb.enemies.length);
+    h.face = -1;
+    const on = (h.z + 26 - 18) * h.face;
+    cb.testEnemy('punk', 0, 0, true);
+    cb.testEnemy('punk', on, 0, true);
+    h._aim = { x: h.x, face: h.face, onFwd: (h.z + 26 - 18) };
+  });
+  await page.keyboard.press('KeyX');
+  await sleep(100);
+  const left = await page.evaluate(() => {
+    const cb = window.__cb, aim = cb.hero._aim;
+    const punks = cb.enemies.filter(e => !e.boss);
+    const beam = (cb.fx || []).find(f => f.k === 'laser' && f.down);
+    const at = (fwd) => punks.find(e => Math.abs((e.x - aim.x) * aim.face - fwd) < 14);
+    return {
+      face: beam && beam.face,
+      run: beam ? (beam.x2 - beam.x) * beam.face : null,
+      drop: beam ? beam.z - beam.z2 : null,
+      under: at(0), on: at(aim.onFwd)
+    };
+  });
+  await page.keyboard.up('KeyC');
+  check('facing left, the beam goes down-left at 45 degrees', left.face === -1 && left.run > 40 && Math.abs(left.run - left.drop) < 0.01, left);
+  check('the punk on that left-hand beam is K.O.ed', left.on && (left.on.dead || left.on.hp <= 0), left);
+  check('a punk directly underneath is still safe when he faces left', left.under && !left.under.dead && left.under.hp > 0, left);
+
+  await sleep(400);
   await page.evaluate(() => {
     const cb = window.__cb;
     cb.enemies.splice(0, cb.enemies.length);
-    cb.hero.x = 180; cb.hero.y = 175; cb.hero.z = 0; cb.hero.st = 'idle'; cb.hero.face = 1;
+    cb.hero.x = 180; cb.hero.y = 175; cb.hero.z = 0; cb.hero.vz = 0; cb.hero.st = 'idle'; cb.hero.face = 1;
     const i = cb.testBoss(6, 0, 0);
     const b = cb.enemies[i];
-    b.x = cb.hero.x; b.y = cb.hero.y; b.st = 'walk'; b.frozen = true; b.hp = b.max;
+    b.st = 'walk'; b.frozen = true; b.hp = b.max; b.x = cb.hero.x; b.y = cb.hero.y;
   });
   await page.keyboard.down('KeyC');
   await sleep(600);
   const before = await page.evaluate(() => {
-    const b = window.__cb.enemies.find(e => e.boss);
-    return b ? b.hp : null;
+    const cb = window.__cb, h = cb.hero, b = cb.enemies.find(e => e.boss);
+    const fwd = (h.z + 26) - 32 * (b.sc || 1);
+    b.x = h.x + h.face * fwd; b.y = h.y; b.st = 'walk'; b.frozen = true; b.hp = b.max; b.dead = false;
+    cb.testEnemy('punk', 0, 0, true);
+    h._aim = { x: h.x, fwd };
+    return b.hp;
   });
   await page.keyboard.press('KeyX');
-  await sleep(80);
+  await sleep(100);
   const boss = await page.evaluate(() => {
-    const b = window.__cb.enemies.find(e => e.boss);
-    return b ? { hp: b.hp, max: b.max, dead: !!b.dead } : null;
+    const cb = window.__cb, aim = cb.hero._aim;
+    const b = cb.enemies.find(e => e.boss);
+    const under = cb.enemies.find(e => !e.boss && Math.abs(e.x - aim.x) < 14);
+    return { hp: b && b.hp, max: b && b.max, dead: !!(b && b.dead), underDead: !!(under && (under.dead || under.hp <= 0)), bossX: b && b.x, heroX: aim.x };
   });
   await page.keyboard.up('KeyC');
-  check('a boss under him takes a laser hit and stays up', boss && before != null && boss.hp < before && boss.hp > 0 && !boss.dead, { before, boss });
+  check('a boss on the 45 degree line is chipped and stays up', before > 0 && boss.hp < before && boss.hp > 0 && !boss.dead, { before, boss });
+  check('a punk directly under him is not hit by the boss shot', boss.underDead === false, boss);
 
   // Ground eye laser is unchanged: a punk in front is still an instant K.O.
   await sleep(800);

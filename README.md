@@ -21,3 +21,5 @@ v8: beat all 7 bosses to unlock secret fighter CAL COMET — eye lasers, super s
 v9: after CAL COMET beats all 7 bosses, a final encounter with three evil aliens begins aboard their mothership. Defeat them for a credits roll (skippable), ending with “Made by Matt Kennedy” and “To be continued...?”.
 
 v10: CAL COMET holds jump to fly (release to land) and fires his eye lasers downward while airborne. After he beats the Titan, the east side of the hideout opens onto that alien fight, and a saved game still remembers it.
+
+v11: those aerial eye lasers shoot down at 45 degrees in the direction he is facing, not straight down.
