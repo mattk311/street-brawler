@@ -1,0 +1,11 @@
+{
+  "name": "street-brawler",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test/comet-finale.mjs"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^24.15.0"
+  }
+}

@@ -63,7 +63,7 @@ body.touch #dpadHit,body.touch #btns{display:block}
 <div id="mute" title="Mute (M)">&#128266;</div>
 <script>
 'use strict';
-// ===== City Brawl v9 (CAL COMET + alien finale + credits) =====
+// ===== City Brawl v10 (CAL COMET flies, downward lasers, alien finale you can walk into) =====
 // Simulation runs in "units" (same as v2). Rendering maps units -> pixels.
 const GTOP=118,GBOT=214,WORLD=512,GRAV=0.22,SHOPX=180;
 const SX=1.6,SY=0.92,FLOOR0=124,SH=216,BGW=Math.ceil(WORLD*SX)+4;
@@ -788,7 +788,7 @@ const PLAYERS={
   wrestler:{id:'wrestler',name:'BIG TONY',role:'PRO WRESTLER',blurb:'POWERBOMB / DDT!',hp:140,walk:1.0,run:2.0,jump:3.1,sc:1.22,grabNeed:2,grabReach:22},
   cop:{id:'cop',name:'OFFICER DEX',role:'COP',blurb:'GUN K.O.s + BATON.',hp:110,walk:1.3,run:2.4,jump:3.5,sc:1,grabNeed:3,grabReach:15,clip:6,spares:2},
   karate:{id:'karate',name:'KAI',role:'KARATE EXPERT',blurb:'UP=STUN  DOWN=TRIP.',hp:90,walk:1.85,run:3.15,jump:5.1,sc:1,grabNeed:3,grabReach:15},
-  comet:{id:'comet',name:'CAL COMET',role:'SECRET FIGHTER',blurb:'EYE LASERS. SUPER SPEED.',hp:500,walk:2.2,run:13,jump:4.2,sc:1,grabNeed:2,grabReach:16}};
+  comet:{id:'comet',name:'CAL COMET',role:'SECRET FIGHTER',blurb:'FLIES. EYE LASERS. SUPER SPEED.',hp:500,walk:2.2,run:13,jump:4.2,sc:1,grabNeed:2,grabReach:16}};
 let selChar='hero',selectMode='new',selectSv=null,selectI=0,rageFlash=0;
 let secretUnlocked=false,debugUnlock=false,secretJustUnlocked=0,secretHintT=0;
 function loadSecret(){try{secretUnlocked=localStorage.getItem('cb2_secret')==='comet';}catch(e){}}
@@ -823,12 +823,18 @@ function confirmSelect(){const id=CHAR_IDS[selectI];if(!isUnlocked(id)){sfx.no()
 let state='title',frame=0,hero=null,enemies=[],objs=[],coins=[],fx=[],shots=[],cam=0,rc=0,mapIdx=0,money=0,toSpawn=[],spawnTimer=0,
   hitstop=0,shake=0,shopSel=0,shopMsg='',shopMsgT=0,overTimer=0,overDelay=0,lastHit=null,lastHitT=0,banner='',banner2='',bannerT=0,
   mapState=[],bossPending=false,bossSpawned=false,bossT=0,fadeT=0,fadeTo=0,fadeSide='left',victoryT=0,victoryDelay=0,titleSel=0,
-  alienFight=false,alienT=0,creditsT=0,creditsY=0,creditsCanSkip=0,creditsDone=0,
+  alienFight=false,alienT=0,alienOwed=false,finaleDone=false,creditsT=0,creditsY=0,creditsCanSkip=0,creditsDone=0,
   stats={frames:0,kos:0,bosses:0,earned:0,continues:0},furthest=0;
 const MAP_TR=[0,2,-2,3,5,-3,-5];
 function loadSave(){try{return JSON.parse(localStorage.getItem('cb2_save')||'null');}catch(e){return null;}}
 function save(){if(!hero||DEBUG_SESSION)return;try{localStorage.setItem('cb2_save',JSON.stringify({map:mapIdx,furthest,money,fastP:hero.fastP,fastK:hero.fastK,
-  powerT:hero.powerT,iron:hero.iron,char:hero.char||selChar,rage:hero.rage||0,beaten:mapState.map(m=>m.beaten),stats}));}catch(e){}}
+  powerT:hero.powerT,iron:hero.iron,char:hero.char||selChar,rage:hero.rage||0,beaten:mapState.map(m=>m.beaten),stats,
+  finale:finaleDone?'done':alienOwed?'pending':''}));}catch(e){}}
+function finaleFromSave(sv){finaleDone=false;alienOwed=false;if(!sv)return;
+  if(sv.finale==='done'){finaleDone=true;return;}
+  if(sv.finale==='pending'){alienOwed=true;return;}
+  // Saves from before the finale was stored: Comet already beat the Titan and got stuck on a cleared map 7.
+  if(sv.finale==null&&sv.char==='comet'&&(sv.beaten||[])[6])alienOwed=true;}
 function newHero(id){const C=PCinfo(id||selChar);
   const h={x:20,y:175,z:0,vx:0,vz:0,face:1,hp:C.hp,max:C.hp,st:'idle',tm:0,dur:0,act:0,anim:0,inv:0,hold:null,hero:true,key:C.id,char:C.id,pal:PAL.hero,
     sc:C.sc||1,walkSpd:C.walk,runSpd:C.run,jumpPow:C.jump,grabNeed:C.grabNeed||3,grabReach:C.grabReach||15,
@@ -839,14 +845,15 @@ function applyShared(h,sv){if(!sv)return h;
   if(sv.iron){h.iron=true;h.max=PCinfo(h.char).hp+30;h.hp=h.max;}
   if(sv.rage!=null)h.rage=clamp(sv.rage,0,100);return h;}
 function freshMapState(){return MAPS.map(()=>({visited:false,cleared:false,beaten:false}));}
-function newGame(){alienFight=false;hero=newHero(selChar);money=0;mapState=freshMapState();furthest=0;stats={frames:0,kos:0,bosses:0,earned:0,continues:0};
+function newGame(){alienFight=false;alienOwed=false;finaleDone=false;alienT=0;victoryT=0;hero=newHero(selChar);money=0;mapState=freshMapState();furthest=0;stats={frames:0,kos:0,bosses:0,earned:0,continues:0};
   enterMap(0,'left');state='play';}
-function continueGame(sv){if(sv&&sv.char&&PLAYERS[sv.char]&&selectMode!=='continue')selChar=sv.char;
+function continueGame(sv){finaleFromSave(sv);if(sv&&sv.char&&PLAYERS[sv.char]&&selectMode!=='continue')selChar=sv.char;
   hero=applyShared(newHero(selChar),sv);hero.hp=hero.max;
   money=sv.money||0;mapState=freshMapState();(sv.beaten||[]).forEach((b,i)=>{if(mapState[i]){mapState[i].beaten=b;mapState[i].visited=b;mapState[i].cleared=b;}});
   furthest=sv.furthest||0;stats=Object.assign({frames:0,kos:0,bosses:0,earned:0,continues:0},sv.stats||{});enterMap(clamp(sv.map||0,0,6),'left');state='play';}
 function mkObj(type,x,y){return{type,x,y,z:0,vx:0,vz:0,st:'ground',hitList:[]};}
 function enterMap(i,side){
+  if(alienFight)return;
   alienFight=false;
   mapIdx=i;furthest=Math.max(furthest,i);const M=MAPS[i],ms=mapState[i];
   coins.forEach(c=>{money+=c.v;stats.earned+=c.v;});coins=[];enemies=[];shots=[];fx=[];lastHit=null;
@@ -861,6 +868,8 @@ function enterMap(i,side){
   hero.x=side==='left'?16:WORLD-16;hero.face=side==='left'?1:-1;hero.z=0;hero.vz=0;hero.st='idle';
   cam=clamp(hero.x-VW/2,0,WORLD-VW);rc=Math.round(cam);buildBG(i);
   banner=(i+1)+'. '+M.name;banner2=ms.beaten?'':'STAGE '+(i+1)+' OF 7';bannerT=120;spawnTimer=90;
+  if(owingFinale(i)){toSpawn=[];bossPending=false;alienT=Math.max(alienT,90);
+    banner='A STRANGE LIGHT FILLS THE SKY';banner2='THE REAL FIGHT BEGINS...';bannerT=160;}
   music.start('street',MAP_TR[i]);save();
 }
 
@@ -950,7 +959,9 @@ function boom(x,y,r,dmg,friendly){
 }
 
 // ================= hero =================
-function heroBounds(){const ms=mapState[mapIdx];return[mapIdx>0&&!bossAlive()?1:8,ms&&ms.beaten&&mapIdx<6?WORLD-1:WORLD-8];}
+function owingFinale(i){const m=i==null?mapIdx:i;return !!(alienOwed&&!finaleDone&&hero&&hero.char==='comet'&&m===6&&mapState[6]&&mapState[6].beaten);}
+function cometFinaleReady(){return owingFinale()&&!alienFight&&!bossAlive();}
+function heroBounds(){const ms=mapState[mapIdx];const east=ms&&ms.beaten&&(mapIdx<6||cometFinaleReady());return[mapIdx>0&&!bossAlive()?1:8,east?WORLD-1:WORLD-8];}
 function clampH(){const[a,b]=heroBounds();hero.x=clamp(hero.x,a,b);hero.y=clamp(hero.y,GTOP,GBOT);}
 function nearObj(){const h=hero;let best=null,bd=99;for(const o of objs){if(o.st!=='ground')continue;
   const dx=Math.abs(o.x-h.x),dy=Math.abs(o.y-h.y);if(dx<15&&dy<9&&dx+dy<bd){bd=dx+dy;best=o;}}return best;}
@@ -971,11 +982,35 @@ function startAtk(k){const h=hero;h.st=k;h.tm=0;
   else if(k==='reload'){h.dur=90;h.act=90;}
   else if(k==='laser'){h.dur=16;h.act=4;}
   if(k!=='throw'&&k!=='fire'&&k!=='zap'&&k!=='copshot'&&k!=='reload'&&k!=='laser')sfx.swing();}
-function fireLaser(){const h=hero,f=h.face,x0=h.x+f*8,x1=f>0?rc+VW+10:rc-10;
+function fireLaser(down){const h=hero,f=h.face;
+  if(down){h.laserDown=true;const hits=[];
+    for(const e of enemies){if(notTarget(e)||e.st==='grabbed')continue;if((e.z||0)>h.z+8)continue;
+      if(Math.abs(e.x-h.x)<24&&Math.abs(e.y-h.y)<18)hits.push(e);}
+    const zEye=h.z+26;
+    if(!hits.length)fx.push({k:'laser',down:1,x:h.x,y:h.y,z:zEye,x2:h.x,y2:h.y,z2:0,t:18,face:f});
+    for(const e of hits)fx.push({k:'laser',down:1,x:h.x,y:h.y,z:zEye,x2:e.x,y2:e.y,z2:(e.z||0)+14,t:18,face:Math.sign(e.x-h.x)||f});
+    sfx.power();
+    for(const e of hits){const dir=Math.sign(e.x-h.x)||f||1;if(e.boss||e.alien)hurtEnemy(e,42,dir,'laser');else{hurtEnemy(e,999,dir,'finisher');pop(e.x,e.y-46,'K.O.!','#ffe040');}}
+    shake=Math.max(shake,6);hitstop=Math.max(hitstop,3);return;}
+  const x0=h.x+f*8,x1=f>0?rc+VW+10:rc-10;
   fx.push({k:'laser',x:x0,x2:x1,y:h.y,z:22,t:22,face:f});sfx.power();
   const hits=laneSweep(x0,x1,h.y,14,10,e=>notTarget(e)||e.st==='grabbed');
   for(const e of hits){if(e.boss||e.alien)hurtEnemy(e,42,f,'laser');else{hurtEnemy(e,999,f,'finisher');pop(e.x,e.y-46,'K.O.!','#ffe040');}}
   shake=Math.max(shake,6);hitstop=Math.max(hitstop,3);}
+const FLY_MAX=88;
+function updFly(){const h=hero;const mx=(I.right?1:0)-(I.left?1:0),my=(I.down?1:0)-(I.up?1:0);
+  if(buf.jump){buf.jump=0;h.vz=Math.max(h.vz,3.2);}
+  if(h.z>=FLY_MAX&&I.jump){h.z=FLY_MAX;h.vz=0;}
+  else if(I.jump){if(h.vz<2.15)h.vz+=0.5;}
+  else h.vz-=0.13;
+  h.vz=clamp(h.vz,-2.8,3.4);h.z+=h.vz;
+  if(h.z>FLY_MAX){h.z=FLY_MAX;if(h.vz>0)h.vz=I.jump?0:h.vz;}
+  if(mx||my){h.x+=mx*5.4;h.y+=my*3.8;if(mx)h.face=mx;if(frame%3===0)fx.push({k:'trail',x:h.x-mx*6,y:h.y,z:h.z+6,t:8});}
+  else if(I.jump&&frame%4===0)fx.push({k:'trail',x:h.x,y:h.y,z:h.z+4,t:8});
+  if(h.laserCD>0)h.laserCD--;
+  if(buf.kick){buf.kick=0;if(!h.laserCD){fireLaser(true);h.laserCD=14;}}
+  if(h.z<=0){h.z=0;h.vz=0;h.st='idle';h.laserCD=0;h.laserDown=false;clampH();return;}
+  h.st='fly';clampH();}
 function cometExplode(e){fx.push({k:'boom',x:e.x,y:e.y,r:30,t:26});fx.push({k:'puff',x:e.x,y:e.y,z:16,t:22});fx.push({k:'burst',x:e.x,y:e.y,z:20,t:22});
   hurtEnemy(e,999,1,'finisher');e.explodeT=22;e.vx=0;e.vz=0;e.z=0;}
 function zapFx(x1,x2,y,z){fx.push({k:'zap',x:x1,x2,y,z,t:9});}
@@ -1109,6 +1144,7 @@ function updHero(){
   if(runDir&&!(runDir>0?I.right:I.left))runDir=0;
   if(h.st==='grabbed')return;
   if(h.st==='stunned'){h.z=0;if(--h.tm<=0){h.st='idle';h.inv=40;}clampH();return;}
+  if(h.st==='fly'){updFly();return;}
   if(h.z>0||h.vz>0){h.vz-=GRAV;h.z+=h.vz;if(h.st==='jump'||h.st==='jkick')h.x+=h.vx;
     if(h.z<=0){h.z=0;h.vz=0;if(h.st==='jump'||h.st==='jkick')h.st='idle';if(h.st==='down'&&Math.abs(h.vx)>2){shake=Math.max(shake,4);sfx.thud();}}}
   if(h.st==='down'){h.x+=h.vx;if(h.z===0)h.vx*=0.8;
@@ -1132,13 +1168,15 @@ function updHero(){
       else if(h.st==='copshot')copFire();
       else if(h.st==='laser')fireLaser();}
     if(h.st==='reload'&&h.tm>=h.dur){h.ammo=h.clip||6;h.spares=Math.max(0,h.spares-1);pop(h.x,h.y-50,'RELOADED!','#ffe040');sfx.grab();}
-    if(h.tm>=h.dur)h.st='idle';clampH();return;}
+    if(h.tm>=h.dur){h.st=(h.char==='comet'&&h.z>0)?'fly':'idle';}clampH();return;}
   if(h.z>0){
     if(h.st==='jkick'){if(h.tm>0){h.tm--;if(!h.jkHit&&meleeHit(h,22,10,'jkick'))h.jkHit=true;}}
     else if(buf.kick&&!h.hold){buf.kick=0;h.st='jkick';h.tm=16;h.jkHit=false;sfx.swing();}
     clampH();return;}
   const mx=(I.right?1:0)-(I.left?1:0),my=(I.down?1:0)-(I.up?1:0);
-  if(buf.jump){buf.jump=0;h.st='jump';h.vz=h.jumpPow||3.7;h.z=0.01;h.vx=mx*(runDir?2.4:1.5);if(mx)h.face=mx;sfx.jump();return;}
+  if(buf.jump){buf.jump=0;
+    if(h.char==='comet'){h.st='fly';h.z=0.01;h.vz=3.2;h.vx=0;if(mx)h.face=mx;sfx.jump();updFly();return;}
+    h.st='jump';h.vz=h.jumpPow||3.7;h.z=0.01;h.vx=mx*(runDir?2.4:1.5);if(mx)h.face=mx;sfx.jump();return;}
   if(runDir&&!h.hold&&(buf.punch||buf.kick)){h.dashK=!!buf.kick;buf.punch=buf.kick=0;h.st='dash';h.tm=0;h.dur=24;h.vx=runDir*(h.char==='comet'?(h.runSpd||13)*0.85:3.4);h.face=runDir;h.dashHits=[];
     if(h.dashK){h.vz=1.5;h.z=0.01;}sfx.swing();return;}
   const w=heldW();
@@ -1212,7 +1250,7 @@ function knock(e,dir,dead){if(e.boss&&e.armed&&e.boss.kind!=='titan')dropWeapon(
 function bossDefeated(e){const ms=mapState[mapIdx];ms.beaten=true;stats.bosses++;banner='BOSS DEFEATED!';banner2=mapIdx<6?'THE WAY EAST IS OPEN  >>':'';bannerT=180;
   maybeUnlockSecret();
   shots=[];music.stop();setTimeout(()=>sfx.win(),300);
-  if(mapIdx===6&&hero&&hero.char==='comet'){alienT=200;banner='A STRANGE LIGHT FILLS THE SKY';banner2='THE REAL FIGHT BEGINS...';bannerT=200;}
+  if(mapIdx===6&&hero&&hero.char==='comet'){alienOwed=true;finaleDone=false;alienT=200;banner='A STRANGE LIGHT FILLS THE SKY';banner2='THE REAL FIGHT BEGINS...';bannerT=200;}
   else if(mapIdx===6)victoryT=260;else setTimeout(()=>{if(state==='play'&&!bossAlive())music.start('street',MAP_TR[mapIdx]);},2600);save();}
 function dropCoins(e){const v=e.T.coin,n=Math.min(v,e.boss?10:4),each=Math.floor(v/n);
   for(let i=0;i<n;i++)coins.push({x:e.x,y:e.y,z:14,vx:rand(-1.3,1.3)*(e.boss?1.6:1),vy:rand(-0.5,0.5),vz:rand(2,3.5),v:i<n-1?each:v-each*(n-1),t:0});}
@@ -1485,11 +1523,13 @@ function update(){
     if(P.down)shopSel=(shopSel+1)%SHOP.length;
     if(P.punch||P.kick){buy(shopSel);return;}
     if(tap){const [x,y]=tap;for(let i=0;i<SHOP.length;i++){const ry=32+i*22;if(x>=8&&x<=SW-36&&y>=ry&&y<ry+22){shopSel=i;buy(i);break;}}}
+    if(alienT>0&&--alienT===0&&!alienFight)startAlienFight();
     return;}
   // play
   stats.frames++;
   if(bannerT>0)bannerT--;if(lastHitT>0)lastHitT--;
-  if(hitstop>0){hitstop--;return;}
+  if(hitstop>0)hitstop--;
+  else{
   updHero();enemies.forEach(e=>e.boss?updBoss(e):e.alien?updAlien(e):updEnemy(e));separate();enemies=enemies.filter(e=>!e.remove);
   objs.forEach(updObj);updShots();updCoins();updFx();
   const ms=mapState[mapIdx],gang=enemies.filter(e=>!e.boss&&!e.alien).length;
@@ -1500,17 +1540,19 @@ function update(){
       if(bossPending&&!bossSpawned){if(bossT===0){banner='BOSS: '+BOSSES[mapIdx].name;banner2='HERE HE COMES!';bannerT=130;music.start('boss');sfx.alert();}
         if(++bossT>=80){spawnBoss();bossSpawned=true;}}
     }}
-  if(alienFight&&creditsDone<=0&&!enemies.some(e=>e.alien&&!e.dead&&!e.remove)){if(!creditsT)creditsT=140;banner='THE ALIENS ARE DOWN!';banner2='';bannerT=Math.max(bannerT,120);}
-  if(creditsT>0&&--creditsT===0)startCredits();
-  if(alienT>0&&--alienT===0)startAlienFight();
-  if(victoryT>0&&--victoryT===0){state='victory';victoryDelay=0;music.start('shop',5);save();}
   if(hero.z===0&&(hero.st==='walk'||hero.st==='idle'||hero.st==='run')&&!alienFight){
     if(hero.x<=2&&I.left&&mapIdx>0)startFade(mapIdx-1,'right');
     else if(hero.x>=WORLD-2&&I.right&&ms.beaten&&mapIdx<6)startFade(mapIdx+1,'left');
+    else if(hero.x>=WORLD-2&&I.right&&cometFinaleReady())startAlienFight();
     else if(MAPS[mapIdx].shop&&canShop()&&Math.abs(hero.x-SHOPX)<14&&hero.y<=GTOP+0.5&&I.up)openShop();}
   if(hero.st==='down'&&hero.hp<=0&&hero.z===0&&--overTimer<=0){state='gameover';overDelay=0;sfx.over();}
   let tx=hero.x;const bz=enemies.find(e=>e.boss&&!e.dead&&e.st!=='enter');if(bz&&Math.abs(bz.x-hero.x)<VW-50)tx=(hero.x+bz.x)/2;
   const target=clamp(tx-VW/2,0,WORLD-VW);cam+=(target-cam)*0.12;rc=Math.round(cam);
+  }
+  if(state==='play'&&alienFight&&creditsDone<=0&&!enemies.some(e=>e.alien&&!e.dead&&!e.remove)){if(!creditsT)creditsT=140;banner='THE ALIENS ARE DOWN!';banner2='';bannerT=Math.max(bannerT,120);}
+  if(state==='play'&&creditsT>0&&--creditsT===0)startCredits();
+  if(state==='play'&&alienT>0&&--alienT===0&&!alienFight)startAlienFight();
+  if(state==='play'&&victoryT>0&&--victoryT===0&&!alienFight){state='victory';victoryDelay=0;music.start('shop',5);save();}
 }
 const canShop=()=>!enemies.some(e=>!e.dead);
 // ================= rendering =================
@@ -1538,6 +1580,7 @@ function spriteName(f){
   if(f.st==='getup'||f.st==='pickup')return'crouch';
   if(f.hero){
     const act=f.tm>=f.act-1&&f.tm<f.act+(f.dur-f.act)*0.6,w=heldW();
+    if(f.st==='fly')return f.hold?'hold':'jump';
     if(f.st==='run')return'run'+((f.anim>>2)&3);
     if(f.st==='dash')return f.dashK?'jkick':'dashP';
     if(f.st==='clinch')return'clinch';
@@ -1646,6 +1689,8 @@ function buildAlienBG(){
   for(let xx=0;xx<BGW;xx+=56)gb.B(xx,182,20,3,'#40e0a0');
   const fg=null;BGS.alien={far,back,fg,i:'alien'};return BGS.alien;}
 function startAlienFight(){
+  if(adTimer){clearTimeout(adTimer);adTimer=0;}
+  pendingAfterAd=null;adBusy=false;if(adDidPause)unpauseForAd();
   alienFight=true;creditsT=0;creditsDone=0;victoryT=0;alienT=0;
   coins.forEach(c=>{money+=c.v;stats.earned+=c.v;});coins=[];enemies=[];shots=[];fx=[];objs=[];toSpawn=[];lastHit=null;
   if(hero.hold)hero.hold=null;hero.grabE=null;runDir=0;hero.raging=false;
@@ -1700,7 +1745,7 @@ function creditsEntries(){
   rows.push({line:'TO BE CONTINUED...?',col:'#9cf',sc:2});
   return rows;}
 function creditsHeight(){let h=80;for(const r of creditsEntries()){if(r.head)h+=22;else if(r.line)h+=20;else if(r.gap)h+=r.gap;else h+=54;}return h+SH;}
-function startCredits(){state='credits';creditsY=0;creditsCanSkip=50;creditsDone=1;creditsT=0;music.start('shop',4);bannerT=0;}
+function startCredits(){state='credits';creditsY=0;creditsCanSkip=50;creditsDone=1;creditsT=0;alienOwed=false;finaleDone=true;music.start('shop',4);bannerT=0;save();}
 function endCredits(){alienFight=false;creditsDone=0;creditsT=0;state='title';titleSel=0;music.stop&&music.stop();}
 function drawCredits(){
   R(0,0,SW,SH,'#0a0618');for(let k=0;k<40;k++){const x=(k*53+creditsDone*(1+k%3))%SW,y=(k*37+creditsDone)%SH;R(x,y,2,2,['#ffffff','#c8f0ff','#f8c8ff','#80ffc0'][k%4]);}
@@ -1748,6 +1793,11 @@ function drawWorld(){
     else if(f.k==='zap'){const xa=scrX(f.x),xb=scrX(f.x2),zy=y-6;let px=xa,py=zy;const n=Math.max(2,Math.abs(xb-xa)>>2);
       for(let s=1;s<=n;s++){const nx=Math.round(xa+(xb-xa)*s/n),ny=zy+((Math.random()*7)|0)-3;R(Math.min(px,nx),Math.min(py,ny),Math.abs(nx-px)+1,Math.abs(ny-py)+1,(s&1)?'#ffffff':'#80e0ff');px=nx;py=ny;}
       R(xb-3,zy-3,7,7,'rgba(128,224,255,0.6)');}
+    else if(f.k==='laser'&&f.down){const x1=scrX(f.x),y1=scrY(f.y)-Math.round((f.z||0)*SX),x2=scrX(f.x2!=null?f.x2:f.x),y2=scrY(f.y2!=null?f.y2:f.y)-Math.round((f.z2||0)*SX);
+      const a=Math.min(1,f.t/10)*0.98,steps=Math.max(4,Math.round(Math.hypot(x2-x1,y2-y1)));ctx.globalAlpha=a;
+      for(let s=0;s<=steps;s++){const t=s/steps,px=Math.round(x1+(x2-x1)*t),py=Math.round(y1+(y2-y1)*t);
+        ctx.fillStyle='rgba(255,40,40,0.45)';ctx.fillRect(px-3,py-3,7,7);ctx.fillStyle=s%3?'#ff6868':'#ffe0a0';ctx.fillRect(px-1,py-1,3,3);}
+      ctx.fillStyle='#ffffff';ctx.fillRect(x1-2,y1-2,5,5);ctx.fillRect(x2-2,y2-2,5,5);ctx.globalAlpha=1;}
     else if(f.k==='laser'){const xa=scrX(f.x),xb=scrX(f.x2),zy=y-Math.round(2*SX),a=Math.min(1,f.t/10)*0.98,h=Math.max(6,4+((f.t/2)|0));
       ctx.globalAlpha=a;ctx.fillStyle='rgba(255,40,40,0.4)';ctx.fillRect(Math.min(xa,xb),zy-h-4,Math.abs(xb-xa)+2,(h+4)*2);
       ctx.fillStyle='#ff6868';ctx.fillRect(Math.min(xa,xb),zy-h,Math.abs(xb-xa)+2,h*2);
@@ -1761,7 +1811,7 @@ function drawWorld(){
       R(sx-2,sy,5,1,'#ffe040');R(sx,sy-2,1,5,'#ffe040');R(sx-1,sy-1,3,3,'#fff8c0');}}
     else if(f.k==='dust'){const r=Math.round(3+(16-f.t)/2.2);ctx.globalAlpha=Math.min(0.85,f.t/12);R(x-r,y-r-1,r*2,r+1,'#b8ac98');R(x-r+2,y-r-3,r*2-4,2,'#e0d8c8');R(x-r+1,y-1,r*2-2,1,'#8a806e');ctx.globalAlpha=1;}
     else{const yy=Math.round(FLOOR0+(f.y-GTOP)*SY)-Math.max(0,Math.round(((f.y0||f.y)-f.y)));text(f.s,x,y,f.col,1,'center');}}
-  if(!alienFight&&ms.beaten&&mapIdx<6&&(frame>>4)&1){panel(SW-50,92,46,22,0.6);text('GO',SW-40,96,'#78f878',2);R(SW-14,99,4,8,'#78f878');R(SW-10,101,2,4,'#78f878');}
+  if(!alienFight&&ms.beaten&&(mapIdx<6||cometFinaleReady())&&(frame>>4)&1){panel(SW-50,92,46,22,0.6);text('GO',SW-40,96,'#78f878',2);R(SW-14,99,4,8,'#78f878');R(SW-10,101,2,4,'#78f878');}
   if(mapIdx>0&&hero.x<VW*0.3&&!bossAlive()&&(frame>>4)&1)text('<',6,100,'#9cf',2);
 }
 function bar(x,y,w,h,frac,col){R(x,y,w,h,OUTL);R(x+1,y+1,w-2,h-2,'#3a0c14');const fw=Math.round((w-2)*clamp(frac,0,1));R(x+1,y+1,fw,h-2,col);R(x+1,y+1,fw,1,mix(col,1.35));R(x+1,y+h-2,fw,1,mix(col,0.7));}
@@ -1776,7 +1826,7 @@ function drawHUD(){
   const w=heldW();if(w){const W=WEAPONS[w],n=W.ammo===Infinity?W.name:W.name+' x'+hero.hold.ammo,tw=textW(n)+20,bx=3;
     R(bx-2,13,tw+2,12,'#3a2a08');R(bx-2,13,tw+2,1,'#ffe040');ctx.save();ctx.translate(bx+7,23);ctx.scale(0.6,0.6);drawObjAt(w,0,0);ctx.restore();text(n,bx+16,15,'#ffe040');}
   const ms=mapState[mapIdx],left=toSpawn.length+enemies.filter(e=>!e.dead&&!e.boss).length;
-  const st=alienFight?'':(ms.beaten?(mapIdx<6?'GATE OPEN >':'CITY SAVED!'):left?'GANG '+left:bossPending?'BOSS!':'');
+  const st=alienFight?'':(ms.beaten?(mapIdx<6||cometFinaleReady()?'GATE OPEN >':'CITY SAVED!'):left?'GANG '+left:bossPending?'BOSS!':'');
   if(st)text(st,SW-4,15,ms.beaten?'#78f878':bossPending&&!left?'#ff6060':'#c0c0d0',1,'right');
   const boss=enemies.find(e=>e.boss),tgt=boss||(lastHit&&lastHitT>0&&!lastHit.dead?lastHit:null);
   if(tgt){panel(0,26,SW,14,0.7);text(tgt.T.name,4,29,boss?'#ff7070':'#e0e0e0');const bx=8+textW(tgt.T.name);bar(bx,28,SW-bx-4,9,tgt.hp/tgt.max,boss?'#f84838':'#f8a838');}
@@ -1911,7 +1961,7 @@ window.__cb={get state(){return state},newGame,openShop,openSelect,confirmSelect
   get secretUnlocked(){return secretUnlocked},get debugUnlock(){return debugUnlock},isUnlocked,fireLaser,parseCharQS,throwBody,
   get CHAR_IDS(){return CHAR_IDS},get selectI(){return selectI},setSelectI:i=>{selectI=Math.max(0,Math.min(CHAR_IDS.length-1,i|0));},
   get DEBUG_SESSION(){return DEBUG_SESSION},startAlienFight,startCredits,endCredits,get alienFight(){return alienFight},spawnAlien,
-  get creditsY(){return creditsY}};
+  get creditsY(){return creditsY},get creditsEntries(){return creditsEntries()},get alienOwed(){return alienOwed},get finaleDone(){return finaleDone},get alienT(){return alienT}};
 
 if('serviceWorker' in navigator){
   window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{});});

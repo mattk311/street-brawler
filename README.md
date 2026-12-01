@@ -19,3 +19,5 @@ v7: pick a fighter before you start (all-rounder, pro wrestler, cop, or karate e
 v8: beat all 7 bosses to unlock secret fighter CAL COMET — eye lasers, super speed, full-screen throws, and a RAGE move that makes the gang explode.
 
 v9: after CAL COMET beats all 7 bosses, a final encounter with three evil aliens begins aboard their mothership. Defeat them for a credits roll (skippable), ending with “Made by Matt Kennedy” and “To be continued...?”.
+
+v10: CAL COMET holds jump to fly (release to land) and fires his eye lasers downward while airborne. After he beats the Titan, the east side of the hideout opens onto that alien fight, and a saved game still remembers it.
