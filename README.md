@@ -15,3 +15,5 @@ v5: tasers, pistols and uzis lie around every map (more on later maps). You can 
 v6: Google ads between maps, and regular gang members now vary in height and appearance.
 
 v7: pick a fighter before you start (all-rounder, pro wrestler, cop, or karate expert), fill a RAGE meter for a super move, and watch the gang mix in kicks and wrestling holds.
+
+v8: beat all 7 bosses to unlock secret fighter CAL COMET — eye lasers, super speed, full-screen throws, and a RAGE move that makes the gang explode.
