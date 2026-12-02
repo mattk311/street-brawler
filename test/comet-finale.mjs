@@ -188,7 +188,7 @@ test('shop, then save/load, still reaches aliens and the credits roll', 'finale'
       for (let n = 0; n < 4; n++) {
         for (const e of cb.enemies) {
           if (!e.alien || e.dead) continue;
-          e.hp = 20; e.st = 'idle'; e.dead = false; e.z = 0;
+          e.hp = 20; e.st = 'idle'; e.dead = false; e.z = 0; e.aliI = 0; e.guardT = 0;
           cb.hero.x = e.x - 36; cb.hero.y = e.y; cb.hero.z = 0; cb.hero.vz = 0; cb.hero.st = 'idle'; cb.hero.face = 1;
           cb.fireLaser();
         }
@@ -450,6 +450,151 @@ test('aerial eye lasers fire 45 degrees down the way Comet is facing', 'fly', as
   check('ground eye laser still K.O.s a punk in front', ground && (ground.dead || ground.hp <= 0), ground);
 });
 
+test('comet punch launches a punk and pops the head off', 'punch', async (page) => {
+  await page.evaluate(() => {
+    const cb = window.__cb;
+    cb.clearGang(); cb.calm();
+    cb.enemies.splice(0, cb.enemies.length);
+    cb.heads.splice(0, cb.heads.length);
+    cb.hero.x = 160; cb.hero.y = 170; cb.hero.z = 0; cb.hero.vz = 0; cb.hero.st = 'idle'; cb.hero.face = 1;
+    cb.testEnemy('punk', 14, 0, true);
+  });
+  await page.keyboard.press('KeyZ');
+  let best = null;
+  for (let i = 0; i < 16; i++) {
+    await sleep(40);
+    const s = await page.evaluate(() => {
+      const e = window.__cb.enemies.find(x => !x.boss && !x.alien);
+      const hd = window.__cb.heads[0];
+      const pop = (window.__cb.fx || []).some(f => f.k === 'text' && f.s === 'POP!');
+      return e ? { z: e.z, vz: e.vz, dead: !!e.dead, headless: !!e.headless, heads: window.__cb.heads.length, ang: hd && hd.ang, hz: hd && hd.z, spin: hd && hd.spin, pop } : { missing: true };
+    });
+    if (!best || (s.z || 0) > (best.z || 0)) best = s;
+    if (s.headless && s.z > 20 && s.heads > 0) break;
+  }
+  check('a punched punk is launched headless', best && best.dead && best.headless && best.z > 20, best);
+  check('the head is a separate spinning piece with a POP', best && best.heads >= 1 && best.pop && Math.abs(best.spin || 0) > 0.1 && (best.hz > 8 || Math.abs(best.ang) > 0.4), best);
+
+  await page.evaluate(() => {
+    const cb = window.__cb;
+    cb.enemies.splice(0, cb.enemies.length);
+    cb.heads.splice(0, cb.heads.length);
+    cb.hero.x = 180; cb.hero.y = 170; cb.hero.z = 0; cb.hero.st = 'idle'; cb.hero.face = 1;
+    const i = cb.testBoss(6, 16, 0);
+    const b = cb.enemies[i];
+    b.x = cb.hero.x + 18; b.y = cb.hero.y; b.st = 'walk'; b.frozen = true; b.hp = 1;
+  });
+  await page.keyboard.press('KeyZ');
+  await sleep(280);
+  const boss = await page.evaluate(() => {
+    const b = window.__cb.enemies.find(e => e.boss);
+    return b ? { z: b.z, dead: !!b.dead, headless: !!b.headless, heads: window.__cb.heads.length } : null;
+  });
+  check('a punched boss is launched and keeps his head', boss && boss.dead && !boss.headless && boss.z > 12 && boss.heads === 0, boss);
+
+  await page.evaluate(() => {
+    const cb = window.__cb;
+    cb.setChar('hero');
+    cb.enemies.splice(0, cb.enemies.length);
+    cb.heads.splice(0, cb.heads.length);
+    cb.hero.x = 160; cb.hero.y = 170; cb.hero.z = 0; cb.hero.st = 'idle'; cb.hero.face = 1;
+    const i = cb.testEnemy('punk', 14, 0, true);
+    cb.enemies[i].hp = 1;
+  });
+  await page.keyboard.press('KeyZ');
+  await sleep(250);
+  const heroKo = await page.evaluate(() => {
+    const e = window.__cb.enemies.find(x => !x.boss);
+    return { char: window.__cb.hero.char, dead: !!(e && e.dead), headless: !!(e && e.headless), heads: window.__cb.heads.length, z: e && e.z };
+  });
+  check('another fighter does not pop a head', heroKo.char === 'hero' && heroKo.dead && !heroKo.headless && heroKo.heads === 0, heroKo);
+});
+
+test('alien finale is a longer fight', 'aliens', async (page) => {
+  const stats = await page.evaluate(() => {
+    const cb = window.__cb;
+    const by = {};
+    for (const e of cb.enemies) if (e.alien) by[e.key] = { max: e.max, laser: e.laserDmg, guard: e.guardP };
+    const z = cb.enemies.find(e => e.key === 'zeep');
+    cb.hero.x = z.x - 40; cb.hero.y = z.y; cb.hero.z = 0; cb.hero.face = 1; cb.hero.st = 'idle';
+    z.frozen = true; z.st = 'idle'; z.aliI = 0; z.guardT = 0; z.hp = z.max;
+    cb.fireLaser();
+    const plain = z.max - z.hp;
+    z.hp = z.max; z.aliI = 0; z.guardT = 40;
+    cb.fireLaser();
+    const guarded = z.max - z.hp;
+    z.hp = z.max; z.aliI = 12; z.guardT = 0;
+    const before = z.hp;
+    cb.fireLaser();
+    const duringI = before - z.hp;
+    z.hp = 10; z.aliI = 0; z.guardT = 0; z.dead = false;
+    cb.fireLaser();
+    return { by, plain, guarded, duringI, dead: !!z.dead || z.hp <= 0 };
+  });
+  check('aliens have a lot more HP', stats.by.zeep.max >= 340 && stats.by.vex.max >= 420 && stats.by.zark.max >= 520, stats.by);
+  check('their lasers hit harder than a love tap', stats.by.zeep.laser >= 8 && stats.by.zark.laser >= 12, stats.by);
+  check('Comet laser is resisted and a block reduces it further', stats.plain > 0 && stats.plain <= 26 && stats.guarded > 0 && stats.guarded < stats.plain, stats);
+  check('a fresh hit gives brief invulnerability', stats.duringI === 0, stats);
+  check('they can still be defeated', stats.dead, stats);
+
+  await page.evaluate(() => {
+    const cb = window.__cb;
+    const z = cb.enemies.find(e => e.key === 'vex');
+    for (const e of cb.enemies) { e.frozen = true; e.x = 40; }
+    z.dead = false; z.hp = z.max; z.st = 'idle'; z.z = 0; z.vz = 0; z.headless = false; z.aliI = 0; z.guardT = 0;
+    z.x = 200; z.y = 170;
+    cb.hero.x = 186; cb.hero.y = 170; cb.hero.z = 0; cb.hero.vz = 0; cb.hero.st = 'idle'; cb.hero.face = 1;
+    cb.heads.splice(0, cb.heads.length);
+    z._tag = 1;
+  });
+  await page.keyboard.press('KeyZ');
+  let launched = null;
+  for (let i = 0; i < 20; i++) {
+    await sleep(40);
+    launched = await page.evaluate(() => {
+      const z = window.__cb.enemies.find(e => e._tag);
+      const h = window.__cb.hero;
+      return z ? { z: z.z, hp: z.hp, max: z.max, headless: !!z.headless, heads: window.__cb.heads.length, dead: !!z.dead, st: z.st, hst: h.st } : null;
+    });
+    if (launched && launched.z > 8) break;
+  }
+  check('a Comet punch launches an alien without popping the head', launched && !launched.dead && launched.hp < launched.max && launched.z > 8 && !launched.headless && launched.heads === 0, launched);
+});
+
+test('completed comet save can rematch Titan and the aliens', 'replay', async (page) => {
+  await page.evaluate(() => {
+    const cb = window.__cb;
+    const sv = JSON.parse(localStorage.getItem('cb2_save'));
+    cb.openSelect('continue', sv);
+    cb.setSelectI(cb.CHAR_IDS.indexOf('comet'));
+    cb.confirmSelect();
+  });
+  const opened = await page.evaluate(() => ({
+    char: window.__cb.hero && window.__cb.hero.char,
+    map: window.__cb.mapIdx,
+    beaten: window.__cb.mapState[6] && window.__cb.mapState[6].beaten,
+    finale: window.__cb.finaleDone,
+    owed: window.__cb.alienOwed
+  }));
+  check('a finished save puts Comet back on an unbeaten hideout', opened.char === 'comet' && opened.map === 6 && opened.beaten === false && opened.finale === false, opened);
+  await page.evaluate(() => { window.__cb.clearGang(); });
+  let spawned = false;
+  for (let i = 0; i < 30 && !spawned; i++) {
+    await sleep(100);
+    spawned = await page.evaluate(() => window.__cb.enemies.some(e => e.boss && !e.dead));
+  }
+  check('the Titan comes back on his own', spawned, spawned);
+  await page.evaluate(() => {
+    const b = window.__cb.enemies.find(e => e.boss);
+    if (b) { b.frozen = true; b.hp = 1; b.st = 'walk'; }
+    window.__cb.beatBoss();
+  });
+  let fight = await page.evaluate(() => window.__cb.alienFight);
+  for (let i = 0; i < 40 && !fight; i++) { await sleep(150); fight = await page.evaluate(() => window.__cb.alienFight); }
+  const names = await page.evaluate(() => window.__cb.enemies.filter(e => e.alien && !e.dead).map(e => e.alienName || e.key).sort());
+  check('beating the Titan again starts the alien finale', fight && names.join(',') === 'COMMANDER ZARK,VEX,ZEEP', names);
+});
+
 async function main() {
   const server = await serve();
   const port = server.address().port;
@@ -464,8 +609,21 @@ async function main() {
       if (ONLY && t.group !== ONLY && t.name !== ONLY) continue;
       let href = base;
       let storage = null;
-      if (t.name.startsWith('debug')) href = base + '?aliens=1';
+      if (t.name.startsWith('debug') || t.name.startsWith('alien finale')) href = base + '?aliens=1';
       else if (t.name.startsWith('ads')) href = base + '?map=1&char=hero';
+      else if (t.name.startsWith('comet punch')) href = base + '?map=1&char=comet&god=1';
+      else if (t.name.startsWith('completed comet')) storage = {
+        cb2_secret: 'comet',
+        cb2_char: 'comet',
+        cb2_save: JSON.stringify({
+          map: 6, furthest: 6, money: 40,
+          fastP: false, fastK: false, powerT: false, iron: false,
+          char: 'comet', rage: 0,
+          beaten: [true, true, true, true, true, true, true],
+          stats: { frames: 800, kos: 30, bosses: 8, earned: 200, continues: 0 },
+          finale: 'done'
+        })
+      };
       else if (t.name.startsWith('Comet holds') || t.name.startsWith('aerial') || t.name.startsWith('phone')) href = base + '?map=1&char=comet&god=1';
       else if (t.name.startsWith('other fighters still jump')) href = base + '?map=1&char=hero&god=1';
       else if (t.name.startsWith('wrestler')) href = base + '?map=1&char=wrestler&god=1';

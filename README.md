@@ -23,3 +23,5 @@ v9: after CAL COMET beats all 7 bosses, a final encounter with three evil aliens
 v10: CAL COMET holds jump to fly (release to land) and fires his eye lasers downward while airborne. After he beats the Titan, the east side of the hideout opens onto that alien fight, and a saved game still remembers it.
 
 v11: those aerial eye lasers shoot down at 45 degrees in the direction he is facing, not straight down.
+
+v12: Cal Comet's punch sends enemies flying. A regular gang member's head pops off like a toy (POP!, a spin, and stars, no blood) and the body lands seeing stars. Bosses and aliens are launched but keep their heads. Zeep, Vex, and Commander Zark are a real fight. After the credits, continuing as Comet rematches the Titan and then the aliens, so a finished save is never a dead end.
