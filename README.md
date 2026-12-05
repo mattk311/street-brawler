@@ -25,3 +25,5 @@ v10: CAL COMET holds jump to fly (release to land) and fires his eye lasers down
 v11: those aerial eye lasers shoot down at 45 degrees in the direction he is facing, not straight down.
 
 v12: Cal Comet's punch sends enemies flying. A regular gang member's head pops off like a toy (POP!, a spin, and stars, no blood) and the body lands seeing stars. Bosses and aliens are launched but keep their heads. Zeep, Vex, and Commander Zark are a real fight. After the credits, continuing as Comet rematches the Titan and then the aliens, so a finished save is never a dead end.
+
+v13: Cal Comet's cape no longer covers his legs, so both legs show in every pose. Four fighters can be bought with saved coins from the character select: Nina Knox ($60, slide trip), Moose ($100, clothesline punch), Lila Spark ($80, stunning kick), and Duke Vendo ($120, down+kick spin). Coins you collect stay in a purse shown on the main menu.
