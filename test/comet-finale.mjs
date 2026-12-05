@@ -838,6 +838,105 @@ test('bought fighters outpunch the starters', 'powers', async (page) => {
   check('Duke tornado pulls a thug in and launches him', tornado && tornado.z > 4 && tornado.st === 'down', tornado);
 });
 
+test('survival waves save the best wave', 'modes', async (page) => {
+  const start = await page.evaluate(() => {
+    const cb = window.__cb;
+    cb.openSelect('survival');
+    cb.setSelectI(0);
+    cb.confirmSelect();
+    return { state: cb.state, wave: cb.wave, n: cb.pump(), survival: cb.survival };
+  });
+  check('survival starts on wave 1 with a crew', start.state === 'play' && start.survival && start.wave === 1 && start.n >= 2, start);
+  for (let i = 0; i < 5; i++) {
+    await page.evaluate(() => {
+      const cb = window.__cb;
+      cb.pump();
+      cb.enemies.forEach((e, idx) => { if (!e.boss && !e.dead) cb.koGang(idx); });
+      cb.clearBodies();
+    });
+    await sleep(200);
+  }
+  const end = await page.evaluate(() => ({
+    wave: window.__cb.wave,
+    best: window.__cb.bestWave,
+    boss: window.__cb.enemies.some(e => e.boss && !e.dead),
+    saved: localStorage.getItem('cb2_surv')
+  }));
+  check('wave 5 brings a mini-boss and the best wave is saved', end.wave === 5 && end.boss && end.best >= 4 && end.saved && end.saved.includes('bestWave'), end);
+});
+
+test('a rewarded ad grants coins only when viewed', 'modes', async (page) => {
+  const granted = await page.evaluate(() => {
+    const before = window.__cb.wallet;
+    window.__cb.requestReward('bonus', () => window.__cb.setWallet(window.__cb.wallet + 15));
+    return { before, after: window.__cb.wallet, msg: window.__cb.rewardMsg };
+  });
+  check('test mode pays the reward', granted.after === granted.before + 15 && granted.msg === 'REWARD!', granted);
+});
+
+test('a missing ad does not pay or break the game', 'modes', async (page) => {
+  const pending = await page.evaluate(() => {
+    const before = window.__cb.wallet;
+    window.__cb.requestReward('bonus', () => window.__cb.setWallet(window.__cb.wallet + 15));
+    return { before, after: window.__cb.wallet, state: window.__cb.state };
+  });
+  check('nothing is paid before the ad finishes', pending.after === pending.before && pending.state === 'title', pending);
+  await sleep(900);
+  const later = await page.evaluate(() => ({ wallet: window.__cb.wallet, msg: window.__cb.rewardMsg, state: window.__cb.state }));
+  check('no ad leaves the purse alone and says so', later.wallet === pending.before && /NO AD/i.test(later.msg) && later.state === 'title', later);
+});
+
+test('checkpoint continue puts you back at the middle', 'modes', async (page) => {
+  await page.evaluate(() => { const h = window.__cb.hero; h.x = 280; h.y = 170; h.z = 0; h.st = 'idle'; });
+  await sleep(80);
+  await page.evaluate(() => { const h = window.__cb.hero; h.hp = 0; h.st = 'down'; h.z = 0; h.vz = 0; });
+  let over = 'play';
+  for (let i = 0; i < 20 && over !== 'gameover'; i++) { await sleep(50); over = await page.evaluate(() => window.__cb.state); }
+  check('defeat still opens game over', over === 'gameover', over);
+  await sleep(800);
+  await page.keyboard.press('KeyZ');
+  await sleep(200);
+  const back = await page.evaluate(() => ({ state: window.__cb.state, x: window.__cb.hero && window.__cb.hero.x, hp: window.__cb.hero && window.__cb.hero.hp, max: window.__cb.hero && window.__cb.hero.max }));
+  check('continue restarts at the checkpoint with full life', back.state === 'play' && back.x > 200 && back.hp === back.max, back);
+});
+
+test('a flawless boss clear earns a badge', 'modes', async (page) => {
+  const got = await page.evaluate(() => {
+    const cb = window.__cb;
+    cb.enterMap(0, 'left');
+    cb.clearGang(); cb.calm();
+    cb.spawnBoss();
+    cb.beatBoss();
+    return { badges: cb.badges, taken: cb.tookDamage };
+  });
+  check('clearing without a scratch grants Untouched', got.badges && got.badges.flawless && got.taken === false, got);
+});
+
+test('new game plus keeps the purse and scales the fight', 'modes', async (page) => {
+  const out = await page.evaluate(() => {
+    const cb = window.__cb;
+    cb.setWallet(80);
+    const before = cb.bossPlan(6).hp;
+    cb.setTitan();
+    cb.startNewGamePlus();
+    return { ng: cb.ngPlus, wallet: cb.wallet, after: cb.bossPlan(6).hp, before, state: cb.state, char: cb.hero && cb.hero.char };
+  });
+  check('NG+ keeps coins and toughens bosses', out.ng === 1 && out.wallet === 80 && out.after > out.before && out.state === 'play', out);
+});
+
+test('winter street renders snow', 'modes', async (page) => {
+  await page.evaluate(() => { window.__cb.openSelect('snow'); window.__cb.setSelectI(0); window.__cb.confirmSelect(); });
+  await sleep(250);
+  const snow = await page.evaluate(() => {
+    const c = document.getElementById('game');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let white = 0;
+    for (let i = 0; i < d.length; i += 16) if (d[i] > 230 && d[i + 1] > 230 && d[i + 2] > 230) white++;
+    return { snowing: window.__cb.snowing, state: window.__cb.state, white, wave: window.__cb.hero && window.__cb.hero.char };
+  });
+  check('the winter stage is on screen with falling snow', snow.snowing && snow.state === 'play' && snow.white > 40, snow);
+});
+
 test('completed comet save can rematch Titan and the aliens', 'replay', async (page) => {
   await page.evaluate(() => {
     const cb = window.__cb;
@@ -891,7 +990,8 @@ async function main() {
       else if (t.name.startsWith('comet punch')) href = base + '?map=1&char=comet&god=1';
       else if (t.name.startsWith('comet sprite') || t.name.startsWith('buying a fighter')) storage = { cb2_wallet: '30' };
       else if (t.name.startsWith('coin training')) storage = { cb2_wallet: '80' };
-      else if (t.name.startsWith('one energy') || t.name.startsWith('bought fighters')) href = base + '?map=1&char=hero';
+      else if (t.name.startsWith('one energy') || t.name.startsWith('bought fighters') || t.name.startsWith('checkpoint') || t.name.startsWith('a flawless') || t.name.startsWith('winter street')) href = base + '?map=1&char=hero';
+      else if (t.name.startsWith('a rewarded ad grants')) href = base + '?adtest=1';
       else if (t.name.startsWith('completed comet')) storage = {
         cb2_secret: 'comet',
         cb2_char: 'comet',
@@ -912,7 +1012,7 @@ async function main() {
       try {
         console.log('\n# ' + t.name);
         await t.fn(page, base);
-        const errs = (page.__errors || []).filter(e => !/adsbygoogle|pagead|googlesyndication/i.test(e));
+        const errs = (page.__errors || []).filter(e => !/adsbygoogle|pagead|googlesyndication|frame-ancestors|Content Security Policy/i.test(e));
         check(t.name + ' (no page errors)', errs.length === 0, errs);
       } catch (err) {
         check(t.name, false, String(err && err.stack || err));

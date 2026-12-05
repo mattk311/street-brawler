@@ -63,7 +63,7 @@ body.touch #dpadHit,body.touch #btns{display:block}
 <div id="mute" title="Mute (M)">&#128266;</div>
 <script>
 'use strict';
-// ===== City Brawl v14 (coin training, shop-fighter powers, hero Comet) =====
+// ===== City Brawl v15 (survival, snow street, badges, rewards) =====
 // Simulation runs in "units" (same as v2). Rendering maps units -> pixels.
 const GTOP=118,GBOT=214,WORLD=512,GRAV=0.22,SHOPX=180;
 const SX=1.6,SY=0.92,FLOOR0=124,SH=216,BGW=Math.ceil(WORLD*SX)+4;
@@ -544,7 +544,18 @@ hideout:{far(g,r){g.B(0,0,FARW,140,'#120a10');for(let x=20;x<FARW;x+=110){g.B(x,
     for(let bx=200;bx<BGW;bx+=330){g.box(bx,96,18,20,'#4a4a52');g.glow(bx+9,92,10,8,'rgba(255,150,40,0.35)');g.B(bx+4,88,10,6,'#f8a030');g.B(bx+6,84,6,4,'#f8e060');}
     g.B(0,WB,BGW,100,'#4a4a50');for(let x=0;x<BGW;x+=16){g.B(x,WB,8,5,'#e8c820');g.B(x+8,WB,8,5,'#1a1a1a');}
     for(let k=0;k<10;k++){const x=r()*BGW|0,y=WB+14+r()*84|0;g.glow(x,y,14,4,'#2a2a30');}g.noise(0,WB+5,BGW,95,['#56565c','#3c3c42'],1800,r);},
-  fg(g,r){g.shapes(R2=>{for(let x=140;x<FGW;x+=420){R2.poly([[x-12,190],[x+12,190],[x+12,216],[x-12,216]],tones('#6a2a20'));}},FGW,216);}}};
+  fg(g,r){g.shapes(R2=>{for(let x=140;x<FGW;x+=420){R2.poly([[x-12,190],[x+12,190],[x+12,216],[x-12,216]],tones('#6a2a20'));}},FGW,216);}},
+snow:{far(g,r){g.vgrad(0,0,FARW,140,['#7eb0d4','#c5dff2','#eef6ff','#ffffff']);
+    for(let i=0;i<18;i++){g.B(r()*FARW,70+r()*50,40+r()*90,10,'rgba(255,255,255,0.75)');}},
+  back(g,r){g.vgrad(0,0,BGW,WB,['#d5e6f4','#9eb8cc','#7f9eb4']);
+    for(let x=0;x<BGW;x+=78){const h=46+(r()*48|0);g.box(x+6,WB-h,64,h,'#e7eef6');g.B(x+4,WB-h-6,68,10,'#ffffff');
+      for(let k=0;k<5;k++)g.B(x+14+(k%3)*16,WB-h+18+(k>2?16:0),7,8,['#ff4060','#3dcc6a','#ffe14a','#5aa0ff','#ff80c0'][k]);
+      if(r()<.7)g.B(x+28,WB-h-16,3,12,'#c8d4e0');}
+    g.shapes(R2=>{for(let x=90;x<BGW;x+=240){R2.disc(x,WB-6,11,tones('#f7fbff'));R2.disc(x,WB-20,8,tones('#ffffff'));
+      R2.disc(x-2.2,WB-22,1.3,tones('#203040'));R2.disc(x+2.4,WB-22,1.3,tones('#203040'));
+      R2.poly([[x-8,WB-18],[x+8,WB-18],[x+1,WB-8]],tones('#e23a3a'));}},BGW,216);
+    for(let x=20;x<BGW;x+=36){g.B(x,WB-4,2,10,'#6a5030');g.B(x-6,WB-8,14,4,['#ff4060','#3dcc6a','#ffe14a'][(x/36)%3|0]);}
+    g.B(0,WB,BGW,100,'#f3f7fb');g.noise(0,WB+2,BGW,96,['#ffffff','#d5e2ee','#eef3f8'],2200,r);}}};
 function shopFront(g,x){g.box(x-34,58,68,58,'#5a3424');g.B(x-30,62,60,54,'#3a2018');g.neon(x,46,"MO'S SHOP",'#ffd800');
   for(let k=0;k<8;k++)g.B(x-34+k*8.5,58,9,8,k%2?'#f4f4f4':'#d82828');g.B(x-34,66,68,2,'#00000060');
   g.win(x-28,72,22,22,true,()=>0.9);g.B(x+4,72,20,44,'#7a4a20');g.B(x+6,74,16,14,'#f8e070');g.B(x+19,96,2,3,'#d8b030');text('OPEN',x-17,98,'#78f878',1,'center',g.c);}
@@ -754,9 +765,9 @@ const GANG_HS=['short','spiky','flat','slick','long','curly','wavy','bald','moha
 function mkBag(items){let b=[];return()=>{if(!b.length){b=items.slice();for(let i=b.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[b[i],b[j]]=[b[j],b[i]];}}return b.pop();};}
 const nextGangH=mkBag(GANG_H),nextGangSkin=mkBag(GANG_SKIN),nextGangHair=mkBag(GANG_HAIR),nextGangHs=mkBag(GANG_HS),nextGangBeard=mkBag([0,0,1]);
 function rollGangLook(){return{skin:nextGangSkin(),hs:nextGangHs(),hair:nextGangHair(),beard:!!nextGangBeard()};}
-function gangLookKey(type,look,weap){return type+'_v_'+look.skin+'_'+look.hs+'_'+look.hair+(look.beard?'_b':'')+(weap?'_'+weap:'');}
-function ensureGangSprites(type,look,weap){const key=gangLookKey(type,look,weap);if(!SPR[key]){const ov={skin:look.skin,hair:look.hair,hs:look.hs};if('beard' in look)ov.beard=look.beard;buildCharSprites(key,1,weap||null,type,ov);}return key;}
-function dressGang(e){e.sc=nextGangH();e.look=rollGangLook();}
+function gangLookKey(type,look,weap){return type+'_v_'+look.skin+'_'+look.hs+'_'+look.hair+(look.beard?'_b':'')+(look.cap?'_c':'')+(weap?'_'+weap:'');}
+function ensureGangSprites(type,look,weap){const key=gangLookKey(type,look,weap);if(!SPR[key]){const ov={skin:look.skin,hair:look.hair,hs:look.hs};if('beard' in look)ov.beard=look.beard;if(look.cap)ov.cap=look.cap;buildCharSprites(key,1,weap||null,type,ov);}return key;}
+function dressGang(e){e.sc=nextGangH();e.look=rollGangLook();if(snowing){e.look.cap='#f4f8ff';e.look.hs=e.look.hs==='bald'?'short':e.look.hs;}}
 const BOSSES=[
   {name:'NUNCHUCK NICK',kind:'nunchuck',hp:150,spd:1.0,armor:5,coin:30,cd:50,
     pal:{skin:'#f8b878',skinD:'#c07848',hair:'#101010',shirt:'#282828',shirtL:'#484848',pants:'#282828',shoe:'#101010',band:'#f8d800'}},
@@ -841,7 +852,7 @@ function isUnlocked(id){
   return true;}
 function tryBuy(id){const p=PLAYERS[id];if(!p||!p.price||isUnlocked(id))return false;
   if(wallet<p.price){selectHint='NEED $'+p.price+'  YOU HAVE $'+wallet;secretHintT=110;sfx.no();return false;}
-  wallet-=p.price;shopOwned[id]=true;persistWallet();persistShop();selectHint='';sfx.buy();return true;}
+  wallet-=p.price;shopOwned[id]=true;persistWallet();persistShop();selectHint='';sfx.buy();noteRoster();return true;}
 // Account-wide training. Level 0 is the weak start. Coins buy the next level. Saved beside the purse.
 const TRAIN_MAX=4;
 const TRAIN_KEYS=['punch','kick','jump','aim','throw','speed'];
@@ -878,7 +889,7 @@ function trainRows(){
   return rows;
 }
 function openTrain(from){trainFrom=from||'title';trainSel=0;trainMsg='';trainMsgT=0;state='train';if(from!=='over')music.start('shop');}
-function closeTrain(){state=trainFrom==='over'?'gameover':'title';if(state==='title')music.stop();}
+function closeTrain(){if(trainFrom==='over')state='gameover';else if(trainFrom==='play'){state='play';if(!bossAlive())music.start('street',MAP_TR[mapIdx]||0);}else{state='title';music.stop();}}
 function buyTrain(){
   const row=trainRows()[trainSel];if(!row)return;
   if(row.kind==='back'){closeTrain();return;}
@@ -886,15 +897,19 @@ function buyTrain(){
     if(row.maxed){trainMsg='MAXED OUT';trainMsgT=70;sfx.no();return;}
     if(wallet<row.price){trainMsg='NEED $'+row.price;trainMsgT=80;sfx.no();return;}
     wallet-=row.price;train[row.id]=trainLv(row.id)+1;persistWallet();persistTrain();
+    if(trainLv(row.id)>=TRAIN_MAX)grantBadge('maxstat');
     trainMsg=TRAIN_LABEL[row.id]+' LV '+train[row.id];trainMsgT=70;sfx.buy();return;}
   if(row.owned){trainMsg='ALREADY YOURS';trainMsgT=70;sfx.no();return;}
   if(tryBuy(row.id))trainMsg='UNLOCKED '+PLAYERS[row.id].name,trainMsgT=80;
   else{trainMsg=selectHint||'NEED MORE COINS';trainMsgT=80;}
 }
-function bossMaxHp(i){const B=BOSSES[i];if(!B)return 1;if(i<=0)return B.hp;return Math.round(B.hp*(1.28+i*0.04));}
+function bossMaxHp(i){const B=BOSSES[i];if(!B)return 1;let hp=i<=0?B.hp:Math.round(B.hp*(1.28+i*0.04));return Math.max(1,Math.round(hp*diffScale()));}
 function bossArmor(i){const B=BOSSES[i];if(!B)return 1;if(i<=0)return B.armor;return B.armor+1+(i>=4?1:0)+(i>=6?1:0);}
-function resumeRun(){stats.continues++;hero.hp=hero.max;hero.st='idle';hero.inv=90;hero.z=0;hero.vz=0;hero.vx=0;
-  money=Math.floor(money/2);if(alienFight)startAlienFight();else enterMap(mapIdx,'left');state='play';}
+function resumeRun(){stats.continues++;const back=chk&&chk.map===mapIdx&&!survival&&!snowing?chk:null;
+  hero.hp=hero.max;hero.st='idle';hero.inv=90;hero.z=0;hero.vz=0;hero.vx=0;money=Math.floor(money/2);tookDamage=false;
+  if(back){hero.x=back.x;hero.y=back.y;state='play';}
+  else if(alienFight){startAlienFight();state='play';}
+  else{enterMap(mapIdx,'left');state='play';}}
 function parseCharQS(q){if(!q)return null;if(PLAYERS[q])return q;const s=String(q).toLowerCase().replace(/[\s_-]+/g,'');
   if(s==='comet'||s==='cal'||s==='calcomet')return'comet';
   for(const id of CHAR_IDS){if(id===s||(PLAYERS[id].name||'').toLowerCase().replace(/[\s_-]+/g,'')===s)return id;}return null;}
@@ -920,7 +935,10 @@ function moveSelect(dx,dy){if(dx){selectI=(selectI+CHAR_IDS.length+dx)%CHAR_IDS.
 function openSelect(mode,sv){selectMode=mode||'new';selectSv=sv||null;selectI=Math.max(0,CHAR_IDS.indexOf(selChar));if(selectI<0)selectI=0;state='select';}
 function confirmSelect(){const id=CHAR_IDS[selectI];
   if(!isUnlocked(id)){if(PLAYERS[id]&&PLAYERS[id].price){if(!tryBuy(id))return;}else{sfx.no();secretHintT=90;return;}}
-  selChar=id;persistChar();if(selectMode==='continue'&&selectSv)continueGame(selectSv);else newGame();}
+  selChar=id;persistChar();
+  if(selectMode==='survival'){beginSurvival();return;}
+  if(selectMode==='snow'){beginSnow();return;}
+  if(selectMode==='continue'&&selectSv)continueGame(selectSv);else newGame();}
 // ================= game state =================
 let state='title',frame=0,hero=null,enemies=[],objs=[],coins=[],fx=[],shots=[],cam=0,rc=0,mapIdx=0,money=0,toSpawn=[],spawnTimer=0,
   hitstop=0,shake=0,shopSel=0,shopMsg='',shopMsgT=0,overTimer=0,overDelay=0,lastHit=null,lastHitT=0,banner='',banner2='',bannerT=0,
@@ -929,7 +947,7 @@ let state='title',frame=0,hero=null,enemies=[],objs=[],coins=[],fx=[],shots=[],c
   stats={frames:0,kos:0,bosses:0,earned:0,continues:0},furthest=0;
 const MAP_TR=[0,2,-2,3,5,-3,-5];
 function loadSave(){try{return JSON.parse(localStorage.getItem('cb2_save')||'null');}catch(e){return null;}}
-function save(){if(!hero||DEBUG_SESSION)return;try{localStorage.setItem('cb2_save',JSON.stringify({map:mapIdx,furthest,money,fastP:hero.fastP,fastK:hero.fastK,
+function save(){if(!hero||DEBUG_SESSION||survival||snowing)return;try{localStorage.setItem('cb2_save',JSON.stringify({map:mapIdx,furthest,money,fastP:hero.fastP,fastK:hero.fastK,
   powerT:hero.powerT,iron:hero.iron,char:hero.char||selChar,rage:hero.rage||0,beaten:mapState.map(m=>m.beaten),stats,
   finale:finaleDone?'done':alienOwed?'pending':''}));}catch(e){}}
 function finaleFromSave(sv){finaleDone=false;alienOwed=false;if(!sv)return;
@@ -977,6 +995,9 @@ function enterMap(i,side){
   if(owingFinale(i)){toSpawn=[];bossPending=false;alienT=Math.max(alienT,90);
     banner='A STRANGE LIGHT FILLS THE SKY';banner2='THE REAL FIGHT BEGINS...';bannerT=160;}
   armEnergyDrop();
+  if(!ms.cleared&&!owingFinale(i)&&!survival&&!snowing)toSpawn.push(...preBossExtra(i));
+  tookDamage=false;chk=null;powerOfferT=survival||snowing?0:200;clearOfferT=0;
+  if(mapIdx===0&&!survival)spawnTimer=24;
   music.start('street',MAP_TR[i]);save();
 }
 let energy=null,energyAt=0,energyKos=0;
@@ -1018,6 +1039,133 @@ function drawEnergy(p){
   R(x-5,y-7,4,3,'#ff6090');R(x+1,y-7,4,3,'#ff6090');R(x-3,y-5,6,4,'#f83070');
   if(pulse){R(x-8,y-16,2,2,'#fff');R(x+6,y-3,2,2,'#ffe040');}
 }
+// ================= modes, boards, badges, rewards =================
+// Boards stay on this device. A later online board can replace Boards.addSurvival / bestTime.
+const SHARE_URL='https://mattk311.github.io/street-brawler/';
+const ADTEST=QS.has('adtest');
+const BADGES=[
+  {id:'bowl',name:'BOWLING',desc:'THROW A THUG INTO 3 OTHERS',coins:30},
+  {id:'titan4',name:'FOUR HEROES',desc:'BEAT THE TITAN WITH EVERY STARTER',coins:80},
+  {id:'flawless',name:'UNTOUCHED',desc:'CLEAR A LEVEL WITHOUT A SCRATCH',coins:40},
+  {id:'wave10',name:'WAVE 10',desc:'REACH SURVIVAL WAVE 10',coins:25},
+  {id:'wave25',name:'WAVE 25',desc:'REACH SURVIVAL WAVE 25',coins:60},
+  {id:'heads',name:'POP STAR',desc:'POP 50 HEADS AS CAL COMET',coins:50},
+  {id:'roster',name:'FULL ROSTER',desc:'BUY EVERY SHOP FIGHTER',coins:40},
+  {id:'maxstat',name:'MAXED OUT',desc:'TRAIN A STAT TO THE TOP',coins:35}];
+const FREE_IDS=['hero','wrestler','cop','karate'];
+const SHOP_IDS=['skater','spark','moose','duke'];
+let progress={titan:false,hard:false,ng:0},hardMode=false,ngPlus=0;
+let badges={},headPops=0,titanChars={},badgeToast='',badgeToastT=0;
+let survival=false,snowing=false,wave=1,survScore=0,bestWave=0,bestScore=0,miniUp=false,snowBoss=false;
+let chk=null,tookDamage=false,bossClock=0,bossTiming=false,shareNote='',shareNoteT=0,clearOfferT=0,powerOfferT=0,teaserOn=false;
+let reviveUsed={},rewardMsg='',rewardMsgT=0,flakes=[];
+const Boards={
+  SURV:'cb2_board_surv',TIMES:'cb2_board_times',
+  read(k){try{const v=JSON.parse(localStorage.getItem(k)||'[]');return Array.isArray(v)?v:[];}catch(e){return [];}},
+  write(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}},
+  addSurvival(row){const list=this.read(this.SURV);list.push(row);list.sort((a,b)=>(b.score||0)-(a.score||0)||(b.wave||0)-(a.wave||0));const top=list.slice(0,10);this.write(this.SURV,top);return top;},
+  bestTime(map,ms,fighter){const all=this.read(this.TIMES),prev=all.find(r=>r.map===map);
+    if(prev&&prev.ms<=ms)return false;
+    this.write(this.TIMES,all.filter(r=>r.map!==map).concat([{map,ms,fighter,date:Date.now()}]));return true;},
+  survival(){return this.read(this.SURV);},
+  times(){return this.read(this.TIMES);}
+};
+function loadProgress(){
+  try{const s=JSON.parse(localStorage.getItem('cb2_progress')||'null');if(s&&typeof s==='object')progress=Object.assign(progress,s);}catch(e){}
+  const sv=loadSave();if(sv&&(sv.beaten||[])[6])progress.titan=true;
+  hardMode=!!progress.hard;ngPlus=progress.ng|0;
+}
+function persistProgress(){if(DEBUG_SESSION)return;try{localStorage.setItem('cb2_progress',JSON.stringify(progress));}catch(e){}}
+function loadSurv(){try{const s=JSON.parse(localStorage.getItem('cb2_surv')||'null');if(s){bestWave=s.bestWave|0;bestScore=s.bestScore|0;}}catch(e){}}
+function persistSurv(){if(DEBUG_SESSION)return;try{localStorage.setItem('cb2_surv',JSON.stringify({bestWave,bestScore}));}catch(e){}}
+function loadBadges(){
+  try{const s=JSON.parse(localStorage.getItem('cb2_badges')||'null');
+    if(s&&typeof s==='object'){badges=s.earned||{};headPops=s.pops|0;titanChars=s.titans||{};}}catch(e){}
+}
+function persistBadges(){if(DEBUG_SESSION)return;try{localStorage.setItem('cb2_badges',JSON.stringify({earned:badges,pops:headPops,titans:titanChars}));}catch(e){}}
+function grantBadge(id){if(badges[id])return;const b=BADGES.find(x=>x.id===id);if(!b)return;
+  badges[id]=true;wallet+=(b.coins||0);persistWallet();persistBadges();
+  badgeToast=b.name+'  +$'+b.coins;badgeToastT=170;sfx.power?sfx.power():sfx.coin();}
+function noteHeads(){if(!(hero&&hero.char==='comet'))return;headPops++;persistBadges();if(headPops>=50)grantBadge('heads');}
+function noteTitans(id){if(!FREE_IDS.includes(id))return;titanChars[id]=true;persistBadges();if(FREE_IDS.every(k=>titanChars[k]))grantBadge('titan4');}
+function noteRoster(){if(SHOP_IDS.every(id=>isUnlocked(id)))grantBadge('roster');}
+function diffScale(){let s=1;if(hardMode)s*=mapIdx===0?1.12:1.4;if(ngPlus)s*=1+0.22*ngPlus;return s;}
+function preBossExtra(i){if(i<=0)return ['punk'];if(i<3)return ['punk','frat','punk'];return ['frat','bruiser','frat','punk'];}
+function menuGeom(){const n=titleItems().length,many=n>4;return {y0:many?70:118,rh:many?14:16};}
+function waveRoster(w){const n=Math.min(8,2+((w/2)|0)),pool=w<4?['punk']:w<8?['punk','frat']:['frat','bruiser','punk'],out=[];
+  for(let i=0;i<n;i++)out.push(pool[i%pool.length]);return out;}
+function beginSurvival(){survival=true;snowing=false;wave=1;survScore=0;miniUp=false;teaserOn=false;
+  hero=newHero(selChar);money=0;if(!mapState||!mapState.length)mapState=freshMapState();
+  state='play';enterMap(0,'left');bossPending=false;toSpawn=waveRoster(1);banner='WAVE 1';banner2='SURVIVAL';bannerT=120;}
+function beginSnow(){snowing=true;survival=false;snowBoss=false;teaserOn=false;
+  hero=newHero(selChar);money=0;if(!mapState||!mapState.length)mapState=freshMapState();
+  state='play';enterMap(0,'left');bossPending=false;toSpawn=['punk','punk','frat','punk'];
+  banner='WINTER STREET';banner2='HOLIDAY LIGHTS';bannerT=140;}
+function spawnSurvivalBoss(){const bi=Math.max(0,Math.min(5,((wave/5)|0)-1)),B0=BOSSES[bi],hp=Math.round((80+wave*18)*diffScale());
+  const B=Object.assign({},B0,{hp,armor:Math.max(3,(B0.armor||4)-1),name:'WAVE '+wave+' BOSS',coin:8+wave*2});
+  enemies.push({x:Math.min(WORLD-24,rc+VW-20),y:170,z:0,vx:0,vz:0,face:-1,hp,max:hp,T:{name:B.name,coin:B.coin},boss:B,lvl:Math.min(6,(wave/3)|0),
+    key:'boss'+bi,sc:1,armed:true,unarmedT:0,st:'enter',tm:0,anim:0,cd:24,hits:0,hitT:0,armorHits:0,inv:0,pal:B.pal,off:0,dead:false,pose:'walk',shotsFired:0,dodge:0,flinchN:0,flinchCD:0});}
+function onSurvivalClear(){
+  if(wave%5===0&&!miniUp){miniUp=true;spawnSurvivalBoss();banner='MINI BOSS';banner2='WAVE '+wave;bannerT=100;return;}
+  const pay=8+wave*4;wallet+=pay;persistWallet();survScore+=100*wave+pay;
+  if(wave>bestWave)bestWave=wave;if(survScore>bestScore)bestScore=survScore;persistSurv();
+  if(wave>=10)grantBadge('wave10');if(wave>=25)grantBadge('wave25');
+  wave++;miniUp=false;toSpawn=waveRoster(wave);banner='WAVE '+wave;banner2='+$'+pay;bannerT=90;}
+function finishSurvival(){if(wave>bestWave)bestWave=wave;if(survScore>bestScore)bestScore=survScore;persistSurv();
+  Boards.addSurvival({wave,score:survScore,fighter:hero&&hero.char||selChar,date:Date.now()});}
+function toggleHard(){if(!progress.titan)return;progress.hard=!progress.hard;hardMode=progress.hard;persistProgress();}
+function startNewGamePlus(){if(!progress.titan)return;progress.ng=(progress.ng|0)+1;ngPlus=progress.ng;persistProgress();survival=false;snowing=false;newGame();}
+function clockText(f){const s=Math.floor((f||0)/60);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
+function requestReward(kind,grant){
+  if(kind==='continue'&&reviveUsed[mapIdx]){rewardMsg='ALREADY USED THIS LEVEL';rewardMsgT=90;return;}
+  const finish=ok=>{if(rewardMsgT<-1)return;if(ok){if(kind==='continue')reviveUsed[mapIdx]=true;grant();rewardMsg='REWARD!';}
+    else rewardMsg='NO AD AVAILABLE RIGHT NOW';rewardMsgT=130;};
+  if(ADTEST){finish(true);return;}
+  let viewed=false,settled=false;
+  const settle=status=>{if(settled)return;settled=true;finish(!!viewed||status==='viewed');};
+  const timer=setTimeout(()=>settle('timeout'),700);
+  try{adBreak({type:'reward',name:kind,
+    beforeReward:showAd=>{if(typeof showAd==='function')showAd();},
+    adViewed:()=>{viewed=true;},adDismissed:()=>{},afterAd:()=>{},
+    adBreakDone:info=>{clearTimeout(timer);settle(info&&info.breakStatus);}});}
+  catch(e){clearTimeout(timer);settle('error');}
+}
+function shareRun(title,lines){const text=lines.concat([SHARE_URL]).join('\n');const canvas=document.getElementById('game');
+  const finish=how=>{shareNote=how==='shared'?'SHARED':how==='copied'?'LINK COPIED':how==='download'?'PICTURE SAVED':'READY TO SHARE';shareNoteT=120;return how;};
+  return new Promise(resolve=>{
+    const go=file=>{
+      const tryShare=()=>{if(!(navigator.share))return Promise.reject(new Error('no-share'));
+        const data={title,text};if(file&&navigator.canShare&&navigator.canShare({files:[file]}))data.files=[file];return navigator.share(data);};
+      tryShare().then(()=>resolve(finish('shared'))).catch(()=>{
+        const clip=navigator.clipboard&&navigator.clipboard.writeText;
+        if(clip){navigator.clipboard.writeText(text).then(()=>resolve(finish('copied'))).catch(()=>resolve(savePng(file)));}
+        else resolve(savePng(file));
+      });
+    };
+    const savePng=file=>{if(!file){shareNote=text;shareNoteT=160;return finish('text');}
+      const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='city-brawl.png';a.click();return finish('download');};
+    if(canvas&&canvas.toBlob)canvas.toBlob(blob=>{go(blob?new File([blob],'city-brawl.png',{type:'image/png'}):null);},'image/png');
+    else go(null);
+  });
+}
+function openBadges(){state='badges';}
+function openBoards(){state='boards';}
+function snowBG(){if(BGS.snow)return BGS.snow;const T=BGTHEMES.snow,r=mulberry32(21);
+  const far=mkC(FARW,140),back=mkC(BGW,SH);T.far(G(far.getContext('2d')),r);T.back(G(back.getContext('2d')),r);
+  return BGS.snow={far,back,fg:null};}
+function drawFlakes(){if(!snowing)return;
+  while(flakes.length<36)flakes.push({x:Math.random()*SW,y:Math.random()*SH,s:1+(Math.random()*2|0),v:0.6+Math.random()*1.2});
+  for(const f of flakes){f.y+=f.v;f.x+=Math.sin((frame+f.y)/18)*0.4;if(f.y>SH){f.y=0;f.x=Math.random()*SW;}R(f.x|0,f.y|0,f.s,f.s,'#ffffff');}}
+function drawBadgeToast(){if(badgeToastT<=0)return;badgeToastT--;
+  panel(SW/2-110,78,220,28,0.92);text('BADGE',SW/2,82,'#9cf',1,'center');text(badgeToast,SW/2,94,'#ffe040',1,'center');}
+function drawOffers(){if(rewardMsgT>0){rewardMsgT--;panel(SW/2-100,44,200,14,0.9);text(rewardMsg,SW/2,47,'#ffe040',1,'center');}
+  if(shareNoteT>0){shareNoteT--;panel(SW/2-80,30,160,12,0.9);text(shareNote,SW/2,32,'#fff',1,'center');}
+  if(teaserOn&&state==='play'){R(0,40,SW,150,'rgba(8,6,20,0.82)');text('SHOP FIGHTERS',SW/2,48,'#ffe040',2,'center');
+    SHOP_IDS.forEach((id,i)=>{const P=PLAYERS[id],y=70+i*22;panel(16,y,SW-32,20,0.9);text(P.name,22,y+2,'#fff');text(P.power||P.blurb,22,y+11,'#9cf');text(isUnlocked(id)?'OWNED':'$'+P.price,SW-22,y+6,isUnlocked(id)?'#78f878':'#ffe040',1,'right');});
+    text('SHOP OPENS THE STORE.  X CLOSES.',SW/2,164,'#fff',1,'center');}
+  if(clearOfferT>0&&state==='play'){clearOfferT--;panel(8,SH-46,SW-16,40,0.88);
+    text('WATCH AN AD?',12,SH-42,'#ffe040');text('BONUS COINS',12,SH-30,'#fff');text('DOUBLE COINS',SW/2,SH-30,'#fff');}
+  if(powerOfferT>0&&state==='play'&&!survival){powerOfferT--;panel(SW-108,28,100,16,0.85);text('FREE POWER',SW-102,31,'#ffe040');}}
 
 // ================= H5 Games Ads (interstitial between maps) =================
 const ADSENSE_PUB_ID='ca-pub-2660467078967874';
@@ -1063,7 +1211,7 @@ function startFade(to,side){const go=()=>{state='fade';fadeT=0;fadeTo=to;fadeSid
   // Interstitial when walking to a later map. Never when entering or returning to the first level.
   if(to>mapIdx)requestNextMapAd(go);else go();}
 function spawnEnemy(type){
-  const T=ETYPES[type],sc=mapIdx<2?(1+0.15*mapIdx):(1+0.2*mapIdx);
+  const T=ETYPES[type];let sc=mapIdx===0&&!survival&&!hardMode?0.72:mapIdx<2?(1+0.15*mapIdx):(1+0.2*mapIdx);sc*=diffScale();
   let side=Math.random()<.5?-1:1;let x=side<0?rc-20:rc+VW+20;
   if(x<-10){side=1;x=rc+VW+20;}if(x>WORLD+10){side=-1;x=rc-20;}
   const hp=Math.round(T.hp*sc);
@@ -1074,6 +1222,7 @@ function spawnEnemy(type){
 function spawnBoss(){
   const B0=BOSSES[mapIdx],hp=bossMaxHp(mapIdx),B=Object.assign({},B0,{hp,armor:bossArmor(mapIdx)});
   const fromRight=hero.x<WORLD-80;const x=fromRight?Math.min(WORLD+20,rc+VW+24):Math.max(-20,rc-24);
+  bossTiming=true;bossClock=0;
   const e={x,y:clamp(hero.y,GTOP+10,GBOT-10),z:0,vx:0,vz:0,face:fromRight?-1:1,hp,max:hp,T:{name:B.name,coin:B.coin},boss:B,lvl:mapIdx,
     key:'boss'+mapIdx,sc:B.sc||1,armed:true,unarmedT:0,st:'enter',tm:0,anim:0,cd:40,hits:0,hitT:0,armorHits:0,inv:0,pal:B.pal,off:rand(-20,20),dead:false,pose:'walk',shotsFired:0,dodge:0,flinchN:0,flinchCD:0};
   enemies.push(e);lastHit=e;lastHitT=99999;
@@ -1232,6 +1381,7 @@ function updThrown(e){const x0=e.x,d=Math.sign(e.vx)||1;e.x+=e.vx;e.vz-=GRAV*(e.
   if(e.thrownPow&&frame%2===0)fx.push({k:'trail',x:e.x,y:e.y,z:e.z+8,t:8});
   for(const o of laneSweep(x0,e.x,e.y,THROW_LANE_TOL,THROW_HALF_W,o=>o===e||notTarget(o)||o.st==='grabbed'||e.hitList.includes(o))){
     e.hitList.push(o);hurtEnemy(o,e.thrownPow?999:18,d,'body');hitstop=4;sfx.hit();shake=Math.max(shake,3);
+    if(e.hitList.length>=3)grantBadge('bowl');
     if(o.boss){e.vx*=-0.3;break;}}
   if(e.x<-20||e.x>WORLD+20)e.vx=-e.vx*0.3;
   if(e.z<=0){e.z=0;e.vz=0;e.st='idle';sfx.thud();shake=Math.max(shake,e.boss?5:3);
@@ -1391,7 +1541,7 @@ function updHero(){
 function hurtHero(d,dir,kd){const h=hero;
   if(h.inv>0||h.st==='down'||h.st==='grabbed')return false;
   if(h.grabE)releaseGrab();runDir=0;
-  addRage(Math.min(16,4+d*0.6));h.hp-=d;if(GOD)h.hp=Math.max(1,h.hp);spark(h.x,h.y,h.z+20);sfx.hurt();hitstop=Math.max(hitstop,4);shake=Math.max(shake,4);dropHeld();
+  addRage(Math.min(16,4+d*0.6));h.hp-=d;tookDamage=true;if(GOD)h.hp=Math.max(1,h.hp);spark(h.x,h.y,h.z+20);sfx.hurt();hitstop=Math.max(hitstop,4);shake=Math.max(shake,4);dropHeld();
   if(h.hp<=0){h.hp=0;h.st='down';h.vz=2.4;h.z=Math.max(h.z,0.01);h.vx=dir*1.6;overTimer=110;music.stop();}
   else if(kd){h.st='down';h.tm=45;h.vz=2.6;h.z=Math.max(h.z,0.01);h.vx=dir*2;}
   else{h.st='hurt';h.tm=18;h.vx=dir*1.5;h.inv=50;}
@@ -1462,6 +1612,7 @@ function toyHeadSprite(e){
   return HEADSPR[id]=r.canvas();
 }
 function popToyHead(e,dir){
+  noteHeads();
   heads.push({src:{T:e.T,key:e.key,look:e.look,alien:!!e.alien},x:e.x+dir*8,y:e.y+rand(-2,2),z:(e.z||0)+32,
     vx:dir*2.6+rand(-0.2,0.4),vy:rand(-0.9,0.9),vz:5.4,ang:0,spin:dir*(0.22+Math.random()*0.16),bounces:0,t:0});
 }
@@ -1480,10 +1631,16 @@ function drawToyHead(hd){
 }
 function bossDefeated(e){const ms=mapState[mapIdx];ms.beaten=true;stats.bosses++;banner='BOSS DEFEATED!';banner2=mapIdx<6?'THE WAY EAST IS OPEN  >>':'';bannerT=180;
   maybeUnlockSecret();
+  if(bossTiming){Boards.bestTime(snowing?8:mapIdx,bossClock,hero&&hero.char||selChar);bossTiming=false;shareNoteT=0;}
+  if(!tookDamage&&!survival)grantBadge('flawless');
+  if(mapIdx===6&&!snowing&&!survival){progress.titan=true;persistProgress();noteTitans(hero&&hero.char||selChar);}
+  if(mapIdx===0&&!survival&&!snowing){wallet+=40;persistWallet();if(!DEBUG_SESSION)teaserOn=true;pop(hero.x,hero.y-60,'+$40 BONUS','#ffe040');}
+  if(!survival&&mapIdx<6)clearOfferT=240;
   shots=[];music.stop();setTimeout(()=>sfx.win(),300);
-  if(mapIdx===6&&hero&&hero.char==='comet'){alienOwed=true;finaleDone=false;alienT=200;banner='A STRANGE LIGHT FILLS THE SKY';banner2='THE REAL FIGHT BEGINS...';bannerT=200;}
-  else if(mapIdx===6)victoryT=260;else setTimeout(()=>{if(state==='play'&&!bossAlive())music.start('street',MAP_TR[mapIdx]);},2600);save();}
-function dropCoins(e){const v=e.T.coin,n=Math.min(v,e.boss?10:4),each=Math.floor(v/n);
+  if(mapIdx===6&&hero&&hero.char==='comet'&&!snowing&&!survival){alienOwed=true;finaleDone=false;alienT=200;banner='A STRANGE LIGHT FILLS THE SKY';banner2='THE REAL FIGHT BEGINS...';bannerT=200;}
+  else if(mapIdx===6&&!snowing&&!survival)victoryT=260;else if(!snowing)setTimeout(()=>{if(state==='play'&&!bossAlive())music.start('street',MAP_TR[mapIdx]);},2600);save();}
+function dropCoins(e){let v=e.T.coin||0;if(mapIdx===0&&!e.boss&&!survival&&!snowing)v=Math.round(v*2);if(hardMode)v=Math.round(v*(mapIdx===0?1.2:1.5));if(ngPlus)v=Math.round(v*(1+0.15*ngPlus));
+  const n=Math.min(Math.max(v,1),e.boss?10:4),each=Math.floor(v/n);
   for(let i=0;i<n;i++)coins.push({x:e.x,y:e.y,z:14,vx:rand(-1.3,1.3)*(e.boss?1.6:1),vy:rand(-0.5,0.5),vz:rand(2,3.5),v:i<n-1?each:v-each*(n-1),t:0});}
 const GANG_MOVE_TEL={front:'FRONT KICK!',roundhouse:'ROUNDHOUSE!',dropkick:'DROPKICK!',clothesline:'CLOTHESLINE!',slam:'BODY SLAM!',suplex:'SUPLEX!',splash:'SPLASH!'};
 function pickGangMove(){const p=0.14+mapIdx*0.1;if(Math.random()>p)return'punch';
@@ -1724,7 +1881,13 @@ function updCoins(){
 
 // ================= main update =================
 function titleItems(){const sv=loadSave();const items=sv?[['CONTINUE - '+(sv.map+1)+'. '+MAPS[clamp(sv.map,0,6)].name,()=>openSelect('continue',sv)],['NEW GAME',()=>openSelect('new')]]:[['START GAME',()=>openSelect('new')]];
-  items.push(['SPEND COINS',()=>openTrain('title')]);return items;}
+  items.push(['SPEND COINS',()=>openTrain('title')]);
+  items.push(['SURVIVAL',()=>openSelect('survival')]);
+  items.push(['BADGES',()=>openBadges()]);
+  items.push(['BOARDS',()=>openBoards()]);
+  items.push(['WINTER STREET',()=>openSelect('snow')]);
+  if(progress.titan){items.push([hardMode?'HARD: ON':'HARD: OFF',toggleHard]);items.push(['NEW GAME+ '+(ngPlus||0),startNewGamePlus]);}
+  return items;}
 function update(){
   frame++;readInput();
   if(secretJustUnlocked>0)secretJustUnlocked--;if(secretHintT>0)secretHintT--;
@@ -1732,7 +1895,13 @@ function update(){
   if(state==='title'){const items=titleItems();titleSel=Math.min(titleSel,items.length-1);
     if(P.up)titleSel=(titleSel+items.length-1)%items.length;if(P.down)titleSel=(titleSel+1)%items.length;
     if(P.punch||P.kick||P.jump){buf.punch=buf.kick=buf.jump=0;items[titleSel][1]();return;}
-    if(tap){for(let i=0;i<items.length;i++){const y=118+i*16;if(tap[1]>=y-3&&tap[1]<y+13){items[i][1]();return;}}}
+    if(tap){const g=menuGeom();for(let i=0;i<items.length;i++){const y=g.y0+i*g.rh;if(tap[1]>=y-2&&tap[1]<y+g.rh-1){items[i][1]();return;}}}
+    return;}
+  if(state==='badges'||state==='boards'){if(P.kick||P.punch||tap){state='title';}return;}
+  if(state==='survover'||state==='snowover'){overDelay++;
+    if(P.kick){survival=false;snowing=false;state='title';return;}
+    if(P.punch||(tap&&tap[1]<150)){if(state==='survover')beginSurvival();else beginSnow();return;}
+    if(tap&&tap[1]>=150)shareRun(state==='survover'?'City Brawl Survival':'City Brawl Winter',state==='survover'?['SURVIVAL WAVE '+wave,'SCORE '+survScore]:['WINTER STREET']);
     return;}
   if(state==='train'){if(trainMsgT>0)trainMsgT--;
     const rows=trainRows();
@@ -1751,10 +1920,17 @@ function update(){
       if(ty>=SH-28){confirmSelect();return;}}
     return;}
   if(state==='gameover'){overDelay++;if(overDelay>40){
-      if(P.up||P.down)overSel=overSel?0:1;
+      const n=reviveUsed[mapIdx]?2:3;
+      if(P.up)overSel=(overSel+n-1)%n;if(P.down)overSel=(overSel+1)%n;
       if(P.kick){openTrain('over');return;}
-      if(P.punch||P.jump){buf.punch=buf.jump=0;if(overSel)openTrain('over');else resumeRun();return;}
-      if(tap){const y=tap[1];if(y>=132)openTrain('over');else if(y>=96)resumeRun();}}return;}
+      if(P.punch||P.jump){buf.punch=buf.jump=0;
+        if(overSel===1)openTrain('over');
+        else if(overSel===2)requestReward('continue',()=>{hero.hp=hero.max;hero.st='idle';hero.inv=120;hero.z=0;hero.vz=0;state='play';tookDamage=false;});
+        else resumeRun();return;}
+      if(tap){const y=tap[1];
+        if(y>=168)shareRun('City Brawl',['STAGE '+(mapIdx+1),'FIGHTER '+(hero&&hero.char||'')]);
+        else if(y>=150&&!reviveUsed[mapIdx])requestReward('continue',()=>{hero.hp=hero.max;hero.st='idle';hero.inv=120;hero.z=0;state='play';});
+        else if(y>=132)openTrain('over');else if(y>=96)resumeRun();}}return;}
   if(state==='credits'){if(creditsCanSkip>0)creditsCanSkip--;creditsY+=0.55;creditsDone++;
     if((creditsCanSkip<=0&&(P.punch||P.jump||P.kick||tap))||creditsY>creditsHeight()){buf.punch=buf.kick=buf.jump=0;endCredits();}return;}
   if(state==='victory'){victoryDelay++;if(victoryDelay>90&&(P.punch||P.jump||tap)){state='title';titleSel=0;}return;}
@@ -1775,19 +1951,31 @@ function update(){
   updHero();enemies.forEach(e=>e.boss?updBoss(e):e.alien?updAlien(e):updEnemy(e));separate();enemies=enemies.filter(e=>!e.remove);
   objs.forEach(updObj);updShots();updCoins();updEnergy();updHeads();updFx();
   const ms=mapState[mapIdx],gang=enemies.filter(e=>!e.boss&&!e.alien).length;
-  if(!alienFight){const maxOn=Math.min(2+Math.floor(mapIdx/2),4);
-    if(toSpawn.length&&gang<maxOn&&--spawnTimer<=0){spawnEnemy(toSpawn.shift());spawnTimer=40+Math.random()*60;}
+  if(!alienFight&&!survival){const maxOn=Math.min(2+Math.floor(mapIdx/2),4);
+    if(toSpawn.length&&gang<maxOn&&--spawnTimer<=0){spawnEnemy(toSpawn.shift());spawnTimer=mapIdx===0?16+Math.random()*24:40+Math.random()*60;}
     if(!toSpawn.length&&gang===0){
       ms.cleared=true;
-      if(bossPending&&!bossSpawned){if(bossT===0){banner='BOSS: '+BOSSES[mapIdx].name;banner2='HERE HE COMES!';bannerT=130;music.start('boss');sfx.alert();}
+      if(snowing&&!snowBoss){snowBoss=true;spawnBoss();const b=enemies.find(x=>x.boss&&!x.dead);if(b){b.T.name='FROSTY FRANK';b.boss.name='FROSTY FRANK';}banner='FROSTY FRANK';bannerT=120;}
+      else if(bossPending&&!bossSpawned&&!snowing){if(bossT===0){banner='BOSS: '+BOSSES[mapIdx].name;banner2='HERE HE COMES!';bannerT=130;music.start('boss');sfx.alert();}
         if(++bossT>=80){spawnBoss();bossSpawned=true;}}
     }}
+  if(survival&&!alienFight){const maxOn=Math.min(4,2+((wave/3)|0));
+    if(toSpawn.length&&gang<maxOn&&--spawnTimer<=0){spawnEnemy(toSpawn.shift());spawnTimer=28+Math.random()*30;}
+    if(!toSpawn.length&&gang===0&&!enemies.some(e=>e.boss&&!e.dead))onSurvivalClear();}
+  if(hero&&hero.x>=230&&!survival&&!snowing)chk={map:mapIdx,x:hero.x,y:hero.y};
+  if(teaserOn&&P.kick)teaserOn=false;
+  if(teaserOn&&tap&&tap[1]>150){teaserOn=false;openTrain('play');}
+  if(powerOfferT>0&&tap&&tap[0]>SW-120&&tap[1]<50)requestReward('power',()=>{if(hero){hero.hp=hero.max;hero.rage=Math.max(hero.rage,100);}powerOfferT=0;});
+  if(clearOfferT>0&&tap&&tap[1]>SH-50){const bonus=tap[0]<SW/2;requestReward(bonus?'bonus':'double',()=>{wallet+=bonus?20:Math.max(10,money);persistWallet();clearOfferT=0;});}
+  if(enemies.some(e=>e.boss&&!e.dead)){if(!bossTiming){bossTiming=true;bossClock=0;}bossClock++;}
   if(hero.z===0&&(hero.st==='walk'||hero.st==='idle'||hero.st==='run')&&!alienFight){
     if(hero.x<=2&&I.left&&mapIdx>0)startFade(mapIdx-1,'right');
     else if(hero.x>=WORLD-2&&I.right&&ms.beaten&&mapIdx<6)startFade(mapIdx+1,'left');
     else if(hero.x>=WORLD-2&&I.right&&cometFinaleReady())startAlienFight();
     else if(MAPS[mapIdx].shop&&canShop()&&Math.abs(hero.x-SHOPX)<14&&hero.y<=GTOP+0.5&&I.up)openShop();}
-  if(hero.st==='down'&&hero.hp<=0&&hero.z===0&&--overTimer<=0){state='gameover';overDelay=0;sfx.over();}
+  if(hero.st==='down'&&hero.hp<=0&&hero.z===0&&--overTimer<=0){
+    if(survival){finishSurvival();state='survover';}else if(snowing)state='snowover';else state='gameover';
+    overDelay=0;overSel=0;sfx.over();}
   let tx=hero.x;const bz=enemies.find(e=>e.boss&&!e.dead&&e.st!=='enter');if(bz&&Math.abs(bz.x-hero.x)<VW-50)tx=(hero.x+bz.x)/2;
   const target=clamp(tx-VW/2,0,WORLD-VW);cam+=(target-cam)*0.12;rc=Math.round(cam);
   }
@@ -2015,7 +2203,7 @@ function drawCredits(){
   if(creditsCanSkip<=0){panel(SW/2-90,SH-18,180,14,0.82);if((creditsDone>>5)&1)text('TAP OR PRESS Z TO SKIP',SW/2,SH-16,'#ffe040',1,'center');}}
 
 function drawWorld(){
-  const bg=alienFight?(BGS.alien||buildAlienBG()):buildBG(mapIdx);camPx=Math.round(cam*SX);
+  const bg=snowing?snowBG():alienFight?(BGS.alien||buildAlienBG()):buildBG(mapIdx);camPx=Math.round(cam*SX);
   ctx.drawImage(bg.far,Math.round(camPx*0.3),0,SW,140,0,0,SW,140);
   ctx.drawImage(bg.back,camPx,0,SW,SH,0,0,SW,SH);
   const ms=mapState[mapIdx];
@@ -2069,8 +2257,9 @@ function drawWorld(){
       R(sx-2,sy,5,1,'#ffe040');R(sx,sy-2,1,5,'#ffe040');R(sx-1,sy-1,3,3,'#fff8c0');}}
     else if(f.k==='dust'){const r=Math.round(3+(16-f.t)/2.2);ctx.globalAlpha=Math.min(0.85,f.t/12);R(x-r,y-r-1,r*2,r+1,'#b8ac98');R(x-r+2,y-r-3,r*2-4,2,'#e0d8c8');R(x-r+1,y-1,r*2-2,1,'#8a806e');ctx.globalAlpha=1;}
     else{const yy=Math.round(FLOOR0+(f.y-GTOP)*SY)-Math.max(0,Math.round(((f.y0||f.y)-f.y)));text(f.s,x,y,f.col,1,'center');}}
-  if(!alienFight&&ms.beaten&&(mapIdx<6||cometFinaleReady())&&(frame>>4)&1){panel(SW-50,92,46,22,0.6);text('GO',SW-40,96,'#78f878',2);R(SW-14,99,4,8,'#78f878');R(SW-10,101,2,4,'#78f878');}
-  if(mapIdx>0&&hero.x<VW*0.3&&!bossAlive()&&(frame>>4)&1)text('<',6,100,'#9cf',2);
+  if(!alienFight&&!survival&&!snowing&&ms.beaten&&(mapIdx<6||cometFinaleReady())&&(frame>>4)&1){panel(SW-50,92,46,22,0.6);text('GO',SW-40,96,'#78f878',2);R(SW-14,99,4,8,'#78f878');R(SW-10,101,2,4,'#78f878');}
+  if(mapIdx>0&&!snowing&&hero.x<VW*0.3&&!bossAlive()&&(frame>>4)&1)text('<',6,100,'#9cf',2);
+  drawFlakes();
 }
 function bar(x,y,w,h,frac,col){R(x,y,w,h,OUTL);R(x+1,y+1,w-2,h-2,'#3a0c14');const fw=Math.round((w-2)*clamp(frac,0,1));R(x+1,y+1,fw,h-2,col);R(x+1,y+1,fw,1,mix(col,1.35));R(x+1,y+h-2,fw,1,mix(col,0.7));}
 function drawHUD(){
@@ -2080,7 +2269,8 @@ function drawHUD(){
   text('RG',136,4,hero.rage>=100?'#ffe040':'#d8a0ff');bar(150,3,50,9,(hero.rage||0)/100,hero.rage>=100?'#f848c8':'#9048d8');
   const ammoS=hero.char==='cop'?((hero.st==='reload'?'RELOAD':'AMMO '+hero.ammo+(hero.spares?' +'+hero.spares:''))):'';
   [['FP',hero.fastP],['FK',hero.fastK],['PT',hero.powerT]].forEach((u,i)=>{const bx=SW-3-(3-i)*19;R(bx,3,17,10,u[1]?'#806010':'#1c1c2a');R(bx,3,17,1,u[1]?'#ffe040':'#3a3a50');text(u[0],bx+3,5,u[1]?'#ffe040':'#55556a');});
-  if(!heldW())text((alienFight?'FINAL: MOTHERSHIP':(mapIdx+1)+'.'+MAPS[mapIdx].name)+(ammoS?'  '+ammoS:''),4,15,ammoS&&(hero.st==='reload'||hero.ammo<=2)?'#ffe040':(alienFight?'#80ffc0':'#9cf'));
+  if(!heldW()){const label=survival?('WAVE '+wave+'  BEST '+bestWave):(snowing?'WINTER STREET':(alienFight?'FINAL: MOTHERSHIP':(mapIdx+1)+'.'+MAPS[mapIdx].name));
+    text(label+(bossTiming?' '+clockText(bossClock):'')+(ngPlus?' NG+'+ngPlus:'')+(hardMode?' HARD':''),4,15,survival||snowing?'#c8f0ff':(alienFight?'#80ffc0':'#9cf'));}
   const w=heldW();if(w){const W=WEAPONS[w],n=W.ammo===Infinity?W.name:W.name+' x'+hero.hold.ammo,tw=textW(n)+20,bx=3;
     R(bx-2,13,tw+2,12,'#3a2a08');R(bx-2,13,tw+2,1,'#ffe040');ctx.save();ctx.translate(bx+7,23);ctx.scale(0.6,0.6);drawObjAt(w,0,0);ctx.restore();text(n,bx+16,15,'#ffe040');}
   const ms=mapState[mapIdx],left=toSpawn.length+enemies.filter(e=>!e.dead&&!e.boss).length;
@@ -2122,11 +2312,29 @@ function drawTitle(){
   text('CITY BRAWL',SW/2+2,14,'#601010',3,'center');text('CITY BRAWL',SW/2,12,'#ff5038',3,'center');
   panel(SW/2-92,38,184,12,0.6);text('7 TURFS. 7 BOSSES. ONE HERO.',SW/2,41,'#ffe040',1,'center');
   panel(SW/2-58,52,116,12,0.72);text('COINS $'+wallet,SW/2,55,'#ffe040',1,'center');
-  const items=titleItems();
-  items.forEach((it,i)=>{const y=118+i*16,sel=i===titleSel,w=SW-60;panel(30,y-3,w,14,sel?0.9:0.6);if(sel)R(31,y-2,w-2,12,'#2a3a90');text(it[0],SW/2,y,sel?'#ffe040':'#ffffff',1,'center');});
-  const hy=118+items.length*16+2;panel(6,hy,SW-12,SH-hy-4,0.7);
-  ['MOVE: D-PAD/ARROWS. TAP TWICE: RUN','PUNCH(Z)  KICK(X)  JUMP(C)  RAGE(V)','WALK INTO A THUG TO GRAB. PICK A FIGHTER TO START.'].forEach((l,i)=>text(l,SW/2,hy+4+i*10,i===2?'#9cf':'#fff',1,'center'));
+  const items=titleItems(),g=menuGeom();
+  items.forEach((it,i)=>{const y=g.y0+i*g.rh,sel=i===titleSel,w=SW-40;panel(20,y-2,w,g.rh-1,sel?0.9:0.6);if(sel)R(21,y-1,w-2,g.rh-3,'#2a3a90');text(it[0],SW/2,y,sel?'#ffe040':'#ffffff',1,'center');});
+  if(items.length<=4){const hy=g.y0+items.length*g.rh+2;panel(6,hy,SW-12,SH-hy-4,0.7);
+    ['MOVE: D-PAD/ARROWS. TAP TWICE: RUN','PUNCH(Z)  KICK(X)  JUMP(C)  RAGE(V)','WALK INTO A THUG TO GRAB. PICK A FIGHTER TO START.'].forEach((l,i)=>text(l,SW/2,hy+4+i*10,i===2?'#9cf':'#fff',1,'center'));}
 }
+function drawBadges(){R(0,0,SW,SH,'#100818');text('BADGES',SW/2,6,'#ffe040',2,'center');text('COINS $'+wallet,SW-6,6,'#ffe040',1,'right');
+  BADGES.forEach((b,i)=>{const y=24+i*22,on=!!badges[b.id];panel(8,y,SW-16,20,0.85);text(b.name,14,y+1,on?'#ffe040':'#888');text(b.desc,14,y+10,on?'#fff':'#666');text(on?'GOT':'+'+b.coins,SW-14,y+5,on?'#78f878':'#ffe040',1,'right');});
+  text('Z OR X: BACK',SW/2,SH-10,'#9cf',1,'center');}
+function drawBoards(){R(0,0,SW,SH,'#0c1020');text('LOCAL BOARDS',SW/2,4,'#ffe040',2,'center');
+  text('SURVIVAL',8,22,'#9cf');const rows=Boards.survival();
+  if(!rows.length)text('NO RUNS YET',8,34,'#888');
+  rows.slice(0,5).forEach((r,i)=>text((i+1)+'. W'+r.wave+'  $'+r.score+'  '+(r.fighter||''),8,34+i*10,'#fff'));
+  text('BOSS TIMES',8,96,'#9cf');const times=Boards.times();
+  if(!times.length)text('NO CLEARS YET',8,108,'#888');
+  times.slice(0,6).forEach((r,i)=>text((r.map===8?'WINTER':(MAPS[r.map]?MAPS[r.map].name:'MAP'))+'  '+clockText(r.ms),8,108+i*10,'#fff'));
+  text('BEST WAVE '+bestWave+'   BEST SCORE '+bestScore,SW/2,SH-22,'#ffe040',1,'center');
+  text('Z OR X: BACK',SW/2,SH-10,'#9cf',1,'center');}
+function drawSurvOver(){R(0,0,SW,SH,'rgba(6,8,20,0.88)');text(state==='snowover'?'SNOW OVER':'SURVIVAL OVER',SW/2,28,'#ff5038',2,'center');
+  text(state==='snowover'?'WINTER STREET':'WAVE '+wave,SW/2,56,'#fff',1,'center');
+  text('SCORE '+survScore,SW/2,72,'#ffe040',2,'center');text('BEST WAVE '+bestWave,SW/2,96,'#9cf',1,'center');
+  panel(40,120,SW-80,28,0.9);text('Z: TRY AGAIN',SW/2,130,'#ffe040',1,'center');
+  panel(40,156,SW-80,22,0.9);text('SHARE',SW/2,162,'#fff',1,'center');
+  text('X: MAIN MENU',SW/2,196,'#9cf',1,'center');}
 function drawTrain(){
   R(0,0,SW,SH,'#140818');
   text('SPEND COINS',SW/2,4,'#ffe040',2,'center');
@@ -2172,7 +2380,10 @@ function draw(){
   if(!spritesReady)return;
   ctx.save();
   if(shake>0){ctx.translate(Math.round(rand(-shake,shake)),Math.round(rand(-shake,shake)));shake*=0.85;if(shake<0.5)shake=0;}
-  if(state==='title'){drawTitle();ctx.restore();drawSecretUnlock();return;}
+  if(state==='title'){drawTitle();ctx.restore();drawSecretUnlock();drawBadgeToast();return;}
+  if(state==='badges'){drawBadges();ctx.restore();drawBadgeToast();return;}
+  if(state==='boards'){drawBoards();ctx.restore();return;}
+  if(state==='survover'||state==='snowover'){drawWorld();ctx.restore();drawSurvOver();drawBadgeToast();return;}
   if(state==='select'){drawSelect();ctx.restore();return;}
   if(state==='shop'){drawShop();ctx.restore();return;}
   if(state==='train'){drawTrain();ctx.restore();return;}
@@ -2183,11 +2394,12 @@ function draw(){
     text('STAGE '+(mapIdx+1)+': '+MAPS[mapIdx].name,SW/2,64,'#fff',1,'center');text('COINS $'+wallet,SW/2,76,'#ffe040',1,'center');
     const goY=[96,132];['CONTINUE  (HALF YOUR CASH)','SPEND COINS'].forEach((lab,i)=>{const y=goY[i],on=i===overSel;
       panel(24,y,SW-48,28,on?0.92:0.7);if(on)R(25,y+1,SW-50,26,'#2a3a90');text(lab,SW/2,y+10,on?'#ffe040':'#fff',1,'center');});
-    if(overDelay>40)text('Z CONFIRMS.  X OPENS THE SHOP.',SW/2,176,'#ffffff',1,'center');}
+    if(!reviveUsed[mapIdx]){panel(24,156,SW-48,18,overSel===2?0.92:0.7);text('REVIVE FULL  (AD)',SW/2,160,overSel===2?'#ffe040':'#fff',1,'center');}
+    if(overDelay>40)text('SHARE',SW/2,182,'#9cf',1,'center');}
   if(state==='fade'){const a=1-Math.abs(fadeT-14)/14;R(0,0,SW,SH,'rgba(0,0,0,'+a.toFixed(2)+')');}
   if(rageFlash>0){ctx.fillStyle='rgba(255,200,80,'+(Math.min(rageFlash,10)/16)*0.5+')';ctx.fillRect(0,0,SW,SH);rageFlash--;}
   const rb=btnEls.find(b=>b.dataset.k==='rage');if(rb){rb.classList.toggle('ready',!!(hero&&hero.rage>=100&&!hero.raging));rb.style.opacity=hero&&hero.rage>=100?'1':'0.65';}
-  drawSecretUnlock();
+  drawOffers();drawBadgeToast();drawSecretUnlock();
 }
 function drawSecretUnlock(){if(secretJustUnlocked<=0)return;
   const a=secretJustUnlocked>40?0.92:secretJustUnlocked/40*0.92,w=Math.min(SW-16,300);
@@ -2199,7 +2411,7 @@ function loop(now){acc+=Math.min(100,now-last);last=now;
   try{while(acc>=1000/60){if(!window.__paused)update();acc-=1000/60;}draw();}catch(err){console.error(err);}
   requestAnimationFrame(loop);}
 document.addEventListener('visibilitychange',()=>{if(AC){if(document.hidden)AC.suspend();else AC.resume();}});
-loadWallet();loadTrain();loadSecret();loadCharPref();maybeUnlockFromSave();
+loadWallet();loadTrain();loadSecret();loadCharPref();loadProgress();loadSurv();loadBadges();maybeUnlockFromSave();
 buildAllSprites();buildBG(0);
 // debug / test jump (undocumented): ?map=N (1-7) &boss=1 &god=1 &rich=1 &char=hero|wrestler|cop|karate|comet  &aliens=1 (finale)
 // ?char=comet session-unlocks CAL COMET for testing and does not write cb2_secret. DEBUG_SESSION also skips save()/persistChar so ?map= + ?char= do not rewrite saved progress.
@@ -2251,7 +2463,16 @@ window.__cb={get state(){return state},newGame,openShop,openSelect,confirmSelect
   bossPlan:i=>({hp:bossMaxHp(i),armor:bossArmor(i),name:BOSSES[i]&&BOSSES[i].name}),
   openTrain,closeTrain,buyTrain,setTrainSel:i=>{trainSel=Math.max(0,Math.min(trainRows().length-1,i|0));},
   get trainSel(){return trainSel},trainRows:()=>trainRows().map(r=>({kind:r.kind,id:r.id,label:r.label,price:r.price,maxed:!!r.maxed,owned:!!r.owned})),
-  get overSel(){return overSel},setOverSel:i=>{overSel=i?1:0;}};
+  get overSel(){return overSel},setOverSel:i=>{overSel=i?1:0;},
+  beginSurvival,beginSnow,startNewGamePlus,toggleHard,requestReward,shareRun,grantBadge,
+  get wave(){return wave},get survScore(){return survScore},get bestWave(){return bestWave},get bestScore(){return bestScore},
+  get survival(){return survival},get snowing(){return snowing},get ngPlus(){return ngPlus},get hardMode(){return hardMode},
+  get chk(){return chk},get tookDamage(){return tookDamage},
+  get badges(){return Object.assign({},badges)},get rewardMsg(){return rewardMsg},
+  get boards(){return {survival:Boards.survival(),times:Boards.times()}},
+  setTitan:()=>{progress.titan=true;},
+  pump:()=>{while(toSpawn.length)spawnEnemy(toSpawn.shift());return enemies.filter(e=>!e.dead&&!e.boss).length;},
+  clearBodies:()=>{enemies.forEach(e=>{if(!e.boss)e.remove=true;});}};
 
 if('serviceWorker' in navigator){
   window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{});});
