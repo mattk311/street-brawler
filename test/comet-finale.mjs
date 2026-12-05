@@ -583,14 +583,27 @@ test('comet sprite shows two legs in every pose', 'legs', async (page) => {
   await sleep(50);
   const measured = await page.evaluate(fnSrc => {
     const feetReport = eval('(' + fnSrc + ')');
+    const capeCount = (canvas) => {
+      const w = canvas.width, h = canvas.height, d = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+      let n = 0;
+      for (let y = 0; y < h - 16; y++) for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2], a = d[i + 3];
+        if (a > 160 && r > 150 && g < 130 && b < 140 && r > g + 40 && r > b + 30) n++;
+      }
+      return n;
+    };
     const poses = ['idle0', 'walk0', 'run0', 'jump', 'punch', 'kick', 'down'];
-    const out = { comet: {}, hero: feetReport(SPR.hero.idle0[0]) };
-    for (const pose of poses) out.comet[pose] = feetReport(SPR.comet[pose][0]);
+    const out = { comet: {}, hero: feetReport(SPR.hero.idle0[0]), cape: {} };
+    for (const pose of poses) {
+      out.comet[pose] = feetReport(SPR.comet[pose][0]);
+      out.cape[pose] = capeCount(SPR.comet[pose][0]);
+    }
     return out;
   }, feetReport.toString());
   for (const pose of ['idle0', 'walk0', 'run0', 'jump', 'punch', 'kick', 'down']) {
     const r = measured.comet[pose];
     check('comet ' + pose + ' has two separate feet', r && r.n >= 8 && (r.xGroups >= 2 || r.yGroups >= 2), r);
+    check('comet ' + pose + ' shows a red cape above the boots', measured.cape[pose] >= 24, measured.cape);
   }
   check('detector sees two feet on Ricky too', measured.hero.n >= 8 && (measured.hero.xGroups >= 2 || measured.hero.yGroups >= 2), measured.hero);
 });
@@ -653,6 +666,178 @@ test('buying a fighter from the menu spends coins and sticks', 'shop', async (pa
   check('the unlock and remaining coins survive a reload', kept.unlocked && kept.wallet === 140 && kept.comet === false, kept);
 });
 
+test('coin training and the game over shop spend the purse', 'train', async (page) => {
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('KeyZ');
+  await sleep(80);
+  const opened = await page.evaluate(() => ({
+    state: window.__cb.state,
+    punch: window.__cb.statNow().punch,
+    wallet: window.__cb.wallet
+  }));
+  check('the main menu opens the coin shop and punches start weak', opened.state === 'train' && opened.punch <= 3 && opened.wallet === 80, opened);
+  const bought = await page.evaluate(() => {
+    const cb = window.__cb;
+    cb.setTrainSel(0);
+    cb.buyTrain();
+    return { punch: cb.statNow().punch, lv: cb.train.punch, wallet: cb.wallet, saved: localStorage.getItem('cb2_train') };
+  });
+  check('buying punch spends coins and raises the stat', bought.lv === 1 && bought.punch > opened.punch && bought.wallet === 70 && bought.saved && bought.saved.includes('"punch":1'), bought);
+  await page.evaluate(() => {
+    const cb = window.__cb;
+    cb.closeTrain();
+    cb.newGame();
+    cb.hero.hp = 0; cb.hero.st = 'down'; cb.hero.z = 0; cb.hero.vz = 0;
+  });
+  let over = 'play';
+  for (let i = 0; i < 20 && over !== 'gameover'; i++) {
+    await sleep(50);
+    over = await page.evaluate(() => window.__cb.state);
+  }
+  check('a defeat opens the game over screen', over === 'gameover', over);
+  const fighter = await page.evaluate(() => {
+    const cb = window.__cb;
+    cb.openTrain('over');
+    const rows = cb.trainRows();
+    cb.setTrainSel(rows.findIndex(r => r.id === 'skater'));
+    cb.buyTrain();
+    const after = { unlocked: cb.isUnlocked('skater'), wallet: cb.wallet, state: cb.state };
+    cb.closeTrain();
+    return Object.assign(after, { back: cb.state });
+  });
+  check('game over can buy Nina with the same purse', fighter.unlocked && fighter.wallet === 10 && fighter.back === 'gameover', fighter);
+  await sleep(900);
+  await page.keyboard.press('KeyZ');
+  await sleep(250);
+  const resumed = await page.evaluate(() => ({ state: window.__cb.state, map: window.__cb.mapIdx, char: window.__cb.hero && window.__cb.hero.char }));
+  check('continue after the shop puts him back on the stage', resumed.state === 'play' && resumed.map === 0 && resumed.char === 'hero', resumed);
+});
+
+test('one energy drink drops mid-level and heals whoever grabs it', 'energy', async (page) => {
+  const plan = await page.evaluate(() => {
+    const cb = window.__cb;
+    cb.clearGang(); cb.calm();
+    return { at: cb.energyAt, kos: cb.energyKos, energy: cb.energy };
+  });
+  check('the drink is scheduled after the first knockout', plan.at >= 2 && plan.at <= 3 && plan.kos === 0 && !plan.energy, plan);
+  await page.evaluate(() => {
+    const cb = window.__cb;
+    cb.spawnBoss();
+    const b = cb.enemies.find(e => e.boss);
+    b.hp = 1; b.st = 'walk'; b.frozen = true;
+    cb.beatBoss();
+  });
+  const afterBoss = await page.evaluate(() => ({ kos: window.__cb.energyKos, energy: window.__cb.energy }));
+  check('a boss does not drop the drink', afterBoss.kos === 0 && !afterBoss.energy, afterBoss);
+  for (let i = 0; i < plan.at - 1; i++) {
+    await page.evaluate(() => {
+      const cb = window.__cb;
+      cb.koGang(cb.testEnemy('punk', 20, 0, true));
+    });
+  }
+  const early = await page.evaluate(() => ({ kos: window.__cb.energyKos, energy: !!window.__cb.energy }));
+  check('earlier gang knockouts leave the drink for later', early.kos === plan.at - 1 && !early.energy, early);
+  await page.evaluate(() => {
+    const cb = window.__cb;
+    cb.koGang(cb.testEnemy('punk', 24, 0, true));
+  });
+  await sleep(280);
+  const drop = await page.evaluate(() => {
+    const cb = window.__cb, e = cb.energy;
+    if (!e) return null;
+    const sx = Math.round(e.x * 1.6) - Math.round(cb.cam * 1.6);
+    const sy = Math.round(124 + (e.y - 118) * 0.92) - Math.round((e.z || 0) * 1.6) - 16;
+    const c = document.getElementById('game');
+    const d = c.getContext('2d').getImageData(Math.max(0, sx - 12), Math.max(0, sy - 18), 28, 28).data;
+    let pink = 0, green = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i] > 200 && d[i + 1] < 120 && d[i + 2] > 70) pink++;
+      if (d[i] < 60 && d[i + 1] > 140 && d[i + 2] > 60 && d[i + 2] < 180) green++;
+    }
+    return { x: e.x, y: e.y, pink, green };
+  });
+  check('the drink is on screen as a glowing pickup', drop && drop.pink >= 4 && drop.green >= 4, drop);
+  const healed = await page.evaluate(() => {
+    const cb = window.__cb, h = cb.hero, e = cb.energy;
+    h.hp = Math.round(h.max * 0.2); h.x = e.x; h.y = e.y; h.z = 0; h.st = 'idle';
+    const before = h.hp, max = h.max;
+    return { before, max };
+  });
+  await sleep(120);
+  const after = await page.evaluate(() => ({ hp: window.__cb.hero.hp, max: window.__cb.hero.max, energy: window.__cb.energy }));
+  const want = Math.min(healed.max, healed.before + Math.round(healed.max * 0.4));
+  check('walking over it restores about 40 percent', after.hp === want && after.hp > healed.before && !after.energy, { healed, after, want });
+  await page.evaluate(() => window.__cb.koGang(window.__cb.testEnemy('punk', 20, 0, true)));
+  const once = await page.evaluate(() => ({ energy: window.__cb.energy, kos: window.__cb.energyKos }));
+  check('a later knockout does not drop a second drink', !once.energy && once.kos >= plan.at, once);
+  const reset = await page.evaluate(() => {
+    const cb = window.__cb;
+    cb.setChar('moose');
+    cb.enterMap(1, 'left');
+    cb.clearGang();
+    const max = cb.hero.max;
+    cb.hero.hp = 40;
+    const at = cb.energyAt;
+    for (let i = 0; i < at; i++) cb.koGang(cb.testEnemy('punk', 16, i ? 8 : 0, true));
+    const e = cb.energy;
+    cb.hero.x = e.x; cb.hero.y = e.y; cb.hero.z = 0; cb.hero.st = 'idle';
+    return { at, max, hp: cb.hero.hp, has: !!e };
+  });
+  await sleep(120);
+  const moose = await page.evaluate(() => ({ hp: window.__cb.hero.hp, max: window.__cb.hero.max, char: window.__cb.hero.char, energy: window.__cb.energy }));
+  const mooseWant = Math.min(reset.max, 40 + Math.round(reset.max * 0.4));
+  check('the next level drops again and heals the new fighter', reset.has && reset.at >= 2 && moose.char === 'moose' && moose.hp === mooseWant && !moose.energy, { reset, moose, mooseWant });
+});
+
+test('bought fighters outpunch the starters', 'powers', async (page) => {
+  const ranks = await page.evaluate(() => {
+    const P = id => window.__cb.statNow && null;
+    const ids = window.__cb.CHAR_IDS;
+    const hp = {};
+    ids.forEach(() => {});
+    const read = (id) => {
+      window.__cb.setChar(id);
+      return window.__cb.hero.max;
+    };
+    return {
+      ricky: read('hero'), tony: read('wrestler'), nina: read('skater'),
+      lila: read('spark'), moose: read('moose'), duke: read('duke'), comet: read('comet')
+    };
+  });
+  check('shop fighters have more life than Ricky and less than Comet',
+    ranks.nina > ranks.ricky && ranks.lila > ranks.ricky && ranks.moose > ranks.tony && ranks.duke > ranks.ricky && ranks.comet > ranks.moose,
+    ranks);
+  await page.evaluate(() => {
+    const cb = window.__cb;
+    cb.setChar('spark');
+    cb.clearGang(); cb.calm();
+    cb.enemies.splice(0, cb.enemies.length);
+    cb.hero.x = 150; cb.hero.y = 170; cb.hero.z = 0; cb.hero.st = 'idle'; cb.hero.face = 1;
+    cb.testEnemy('punk', 16, 0, true);
+    cb.testEnemy('punk', 50, 0, true);
+  });
+  await page.keyboard.press('KeyX');
+  await sleep(450);
+  const chain = await page.evaluate(() => window.__cb.enemies.filter(e => !e.boss).map(e => ({ st: e.st, hp: e.hp })));
+  check('Lila shock chains to a second thug', chain.length === 2 && chain.every(e => e.st === 'dizzy' || e.st === 'stunned' || e.st === 'down' || e.hp < 30), chain);
+  await page.evaluate(() => {
+    const cb = window.__cb;
+    cb.setChar('duke');
+    cb.enemies.splice(0, cb.enemies.length);
+    cb.hero.x = 160; cb.hero.y = 170; cb.hero.z = 0; cb.hero.st = 'idle'; cb.hero.face = 1;
+    cb.testEnemy('punk', 50, 0, true);
+  });
+  await page.keyboard.down('ArrowDown');
+  await page.keyboard.press('KeyX');
+  await sleep(500);
+  await page.keyboard.up('ArrowDown');
+  const tornado = await page.evaluate(() => {
+    const e = window.__cb.enemies.find(x => !x.boss);
+    return e ? { st: e.st, z: e.z, x: e.x, hp: e.hp } : null;
+  });
+  check('Duke tornado pulls a thug in and launches him', tornado && tornado.z > 4 && tornado.st === 'down', tornado);
+});
+
 test('completed comet save can rematch Titan and the aliens', 'replay', async (page) => {
   await page.evaluate(() => {
     const cb = window.__cb;
@@ -705,6 +890,8 @@ async function main() {
       else if (t.name.startsWith('ads')) href = base + '?map=1&char=hero';
       else if (t.name.startsWith('comet punch')) href = base + '?map=1&char=comet&god=1';
       else if (t.name.startsWith('comet sprite') || t.name.startsWith('buying a fighter')) storage = { cb2_wallet: '30' };
+      else if (t.name.startsWith('coin training')) storage = { cb2_wallet: '80' };
+      else if (t.name.startsWith('one energy') || t.name.startsWith('bought fighters')) href = base + '?map=1&char=hero';
       else if (t.name.startsWith('completed comet')) storage = {
         cb2_secret: 'comet',
         cb2_char: 'comet',
