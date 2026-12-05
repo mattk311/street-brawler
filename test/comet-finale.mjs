@@ -561,6 +561,98 @@ test('alien finale is a longer fight', 'aliens', async (page) => {
   check('a Comet punch launches an alien without popping the head', launched && !launched.dead && launched.hp < launched.max && launched.z > 8 && !launched.headless && launched.heads === 0, launched);
 });
 
+function feetReport(canvas){
+  const w = canvas.width, h = canvas.height;
+  const d = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+  const pts = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2], a = d[i + 3];
+    if (a > 180 && r > 160 && g < 110 && b < 120 && r > g + 50 && r > b + 40) pts.push([x, y]);
+  }
+  const split = (axis) => {
+    const xs = [...new Set(pts.map(p => p[axis]))].sort((a, b) => a - b);
+    if (!xs.length) return 0;
+    let groups = 1;
+    for (let i = 1; i < xs.length; i++) if (xs[i] - xs[i - 1] >= 3) groups++;
+    return groups;
+  };
+  return { n: pts.length, xGroups: split(0), yGroups: split(1) };
+}
+
+test('comet sprite shows two legs in every pose', 'legs', async (page) => {
+  await sleep(50);
+  const measured = await page.evaluate(fnSrc => {
+    const feetReport = eval('(' + fnSrc + ')');
+    const poses = ['idle0', 'walk0', 'run0', 'jump', 'punch', 'kick', 'down'];
+    const out = { comet: {}, hero: feetReport(SPR.hero.idle0[0]) };
+    for (const pose of poses) out.comet[pose] = feetReport(SPR.comet[pose][0]);
+    return out;
+  }, feetReport.toString());
+  for (const pose of ['idle0', 'walk0', 'run0', 'jump', 'punch', 'kick', 'down']) {
+    const r = measured.comet[pose];
+    check('comet ' + pose + ' has two separate feet', r && r.n >= 8 && (r.xGroups >= 2 || r.yGroups >= 2), r);
+  }
+  check('detector sees two feet on Ricky too', measured.hero.n >= 8 && (measured.hero.xGroups >= 2 || measured.hero.yGroups >= 2), measured.hero);
+});
+
+test('buying a fighter from the menu spends coins and sticks', 'shop', async (page) => {
+  await sleep(80);
+  const title = await page.evaluate(() => {
+    const c = document.getElementById('game'), d = c.getContext('2d').getImageData(60, 50, 180, 16).data;
+    let gold = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 150 && d[i + 2] < 140) gold++;
+    return { state: window.__cb.state, wallet: window.__cb.wallet, gold };
+  });
+  check('main menu shows the coin purse', title.state === 'title' && title.wallet === 30 && title.gold > 12, title);
+  await page.evaluate(() => {
+    const cb = window.__cb;
+    cb.openSelect('new');
+    cb.setSelectI(cb.CHAR_IDS.indexOf('moose'));
+    cb.confirmSelect();
+  });
+  const broke = await page.evaluate(() => ({ state: window.__cb.state, unlocked: window.__cb.isUnlocked('moose'), wallet: window.__cb.wallet, comet: window.__cb.isUnlocked('comet') }));
+  check('too few coins leaves Moose locked and Comet stays a boss secret', broke.state === 'select' && !broke.unlocked && broke.wallet === 30 && broke.comet === false, broke);
+  await page.evaluate(() => { window.__cb.setWallet(200); window.__cb.setSelectI(window.__cb.CHAR_IDS.indexOf('skater')); window.__cb.confirmSelect(); });
+  const bought = await page.evaluate(() => ({
+    state: window.__cb.state, char: window.__cb.hero && window.__cb.hero.char,
+    unlocked: window.__cb.isUnlocked('skater'), wallet: window.__cb.wallet,
+    shop: localStorage.getItem('cb2_shop'), purse: localStorage.getItem('cb2_wallet')
+  }));
+  check('buying Nina starts the game and saves the unlock', bought.state === 'play' && bought.char === 'skater' && bought.unlocked && bought.wallet === 140 && bought.purse === '140' && bought.shop.includes('skater'), bought);
+  await page.evaluate(() => {
+    const cb = window.__cb;
+    cb.setChar('moose');
+    cb.clearGang(); cb.calm(); cb.enemies.splice(0, cb.enemies.length);
+    cb.hero.x = 150; cb.hero.y = 170; cb.hero.z = 0; cb.hero.st = 'idle'; cb.hero.face = 1;
+    cb.testEnemy('punk', 16, 0, true);
+  });
+  await page.keyboard.press('KeyZ');
+  await sleep(350);
+  const moose = await page.evaluate(() => {
+    const e = window.__cb.enemies.find(x => !x.boss);
+    return e ? { st: e.st, char: window.__cb.hero.char } : null;
+  });
+  check('Moose punch is a clothesline', moose && moose.char === 'moose' && (moose.st === 'down' || moose.st === 'hurt'), moose);
+  await page.evaluate(() => {
+    const cb = window.__cb;
+    cb.setChar('skater');
+    cb.enemies.splice(0, cb.enemies.length);
+    cb.hero.x = 150; cb.hero.y = 170; cb.hero.z = 0; cb.hero.st = 'idle'; cb.hero.face = 1;
+    cb.testEnemy('punk', 18, 0, true);
+  });
+  await page.keyboard.press('KeyX');
+  await sleep(400);
+  const nina = await page.evaluate(() => {
+    const e = window.__cb.enemies.find(x => !x.boss);
+    return e ? { st: e.st, char: window.__cb.hero.char } : null;
+  });
+  check('Nina kick is a slide trip', nina && nina.char === 'skater' && nina.st === 'down', nina);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__cb);
+  const kept = await page.evaluate(() => ({ unlocked: window.__cb.isUnlocked('skater'), wallet: window.__cb.wallet, comet: window.__cb.isUnlocked('comet') }));
+  check('the unlock and remaining coins survive a reload', kept.unlocked && kept.wallet === 140 && kept.comet === false, kept);
+});
+
 test('completed comet save can rematch Titan and the aliens', 'replay', async (page) => {
   await page.evaluate(() => {
     const cb = window.__cb;
@@ -612,6 +704,7 @@ async function main() {
       if (t.name.startsWith('debug') || t.name.startsWith('alien finale')) href = base + '?aliens=1';
       else if (t.name.startsWith('ads')) href = base + '?map=1&char=hero';
       else if (t.name.startsWith('comet punch')) href = base + '?map=1&char=comet&god=1';
+      else if (t.name.startsWith('comet sprite') || t.name.startsWith('buying a fighter')) storage = { cb2_wallet: '30' };
       else if (t.name.startsWith('completed comet')) storage = {
         cb2_secret: 'comet',
         cb2_char: 'comet',
