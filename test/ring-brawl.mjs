@@ -86,7 +86,7 @@ test('each wrestler can trigger their finisher', async (page) => {
       return { id: w.id, fin: rb.hero && rb.hero.fin, st: rb.hero && rb.hero.st, name: w.finName };
     });
   });
-  const want = ['elbow', 'superkick', 'jackknife', 'sharp', 'stunner', 'tomb', 'spear', 'moonsault', 'choke', 'figure', 'ddt', 'german'];
+  const want = ['elbow', 'superkick', 'jackknife', 'sharp', 'stunner', 'tomb', 'spear', 'moonsault', 'choke', 'figure', 'ddt', 'german', 'splash'];
   check('there are at least 8 wrestlers', rows.length >= 8, rows.length);
   check('every finisher starts', rows.length === want.length && rows.every((r, i) => r.fin === want[i] && r.st === 'finisher'), rows);
 });
