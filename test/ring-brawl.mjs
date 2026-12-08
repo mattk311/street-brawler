@@ -70,13 +70,15 @@ test('ring brawl is the brawler engine in one ring', async (page) => {
       rb2: html.includes("rb2_save"),
       cb2: html.includes('cb2_'),
       oldPin: html.includes('PIN F'),
+      help: html.includes('KICK STOMPS A DOWNED FOE') && html.includes('PUNCH LIFTS A CHAIR'),
       cache: /const CACHE = '([^']+)'/.exec(sw)?.[1] || ''
     };
   }, page.url().replace(/\/wrestling\/index\.html.*$/, ''));
   check('the page is titled Ring Brawl', info.title, info);
   check('saves use rb2_ and do not use cb2_', info.rb2 && info.cb2 === false, info);
   check('the old pin-and-finisher game is gone', info.oldPin === false, info);
-  check('wrestling cache is ring-brawl-v4', info.cache === 'ring-brawl-v4', info.cache);
+  check('wrestling cache is ring-brawl-v5', info.cache === 'ring-brawl-v5', info.cache);
+  check('help mentions stomps and chairs', info.help === true, info);
 });
 
 test('you cannot walk through the ring and a jump lands on the apron', async (page) => {
@@ -144,6 +146,91 @@ test('a knockout opens the win screen and continue brings the next opponent', as
   });
   check('KO shows the win result', out.won, out);
   check('continue starts the next opponent', out.state === 'play' && out.card === 1 && out.next && out.next !== out.name && out.hp > 0, out);
+});
+
+test('knockback cannot wedge a fighter under the ropes', async (page) => {
+  const out = await page.evaluate(() => {
+    const rb = window.__rb;
+    rb.start();
+    window.__paused = true;
+    const ring = rb.ring;
+    const spots = [
+      {x: ring.IR - 1, y: (ring.IT + ring.IB) / 2, name: 'right'},
+      {x: ring.IL + 1, y: (ring.IT + ring.IB) / 2, name: 'left'},
+      {x: (ring.IL + ring.IR) / 2, y: ring.IT + 1, name: 'back'},
+      {x: (ring.IL + ring.IR) / 2, y: ring.IB - 1, name: 'front'},
+      {x: ring.IR - 1, y: ring.IB - 1, name: 'corner'}
+    ];
+    const results = [];
+    for (const s of spots) {
+      for (const who of ['hero', 'foe']) {
+        const f = who === 'hero' ? rb.hero : rb.enemies[0];
+        const other = who === 'hero' ? rb.enemies[0] : rb.hero;
+        other.x = 40; other.y = 130; other.st = 'idle'; other.frozen = true; other.vx = 0; other.vz = 0;
+        f.x = s.x; f.y = s.y; f.z = ring.H; f.vz = 2.2; f.vx = who === 'hero' ? 3.2 : -3.2; f.st = 'down'; f.tm = 80; f.hp = 40; f.dead = false; f.frozen = false;
+        f._rx = s.x; f._ry = s.y; f.tookOff = null; f.stuckN = 0; f.seamN = 0;
+        rb.step(45);
+        const n = (a, b) => Math.abs(a - b) < 3.4;
+        const inY = f.y >= ring.IT - 3 && f.y <= ring.IB + 3;
+        const inX = f.x >= ring.IL - 3 && f.x <= ring.IR + 3;
+        const seam = (inY && (n(f.x, ring.IL) || n(f.x, ring.IR))) || (inX && (n(f.y, ring.IT) || n(f.y, ring.IB)));
+        results.push({ who, side: s.name, x: Math.round(f.x), y: Math.round(f.y), z: Math.round(f.z), st: f.st, seam, zone: rb.zoneOf(f.x, f.y) });
+      }
+    }
+    return results;
+  });
+  check('fighters slide off the rope line at every side', out.every(r => !r.seam && (r.zone === 'in' || r.zone === 'apron' || r.zone === 'floor')), out);
+});
+
+test('a kick stomps a downed opponent and a chair hits harder than a punch', async (page) => {
+  const stomp = await page.evaluate(() => {
+    const rb = window.__rb;
+    rb.start();
+    window.__paused = true;
+    const foe = rb.enemies[0];
+    const ring = rb.ring;
+    const mid = (ring.IT + ring.IB) / 2;
+    foe.x = (ring.IL + ring.IR) / 2; foe.y = mid; foe.z = ring.H; foe.st = 'down'; foe.tm = 80; foe.hp = 40; foe.dead = false; foe.stomps = 0; foe.stompCD = 0; foe._rx = foe.x; foe._ry = foe.y;
+    rb.hero.x = foe.x - 12; rb.hero.y = mid; rb.hero.z = ring.H; rb.hero.st = 'idle'; rb.hero.hold = null; rb.hero._rx = rb.hero.x; rb.hero._ry = rb.hero.y;
+    rb.press('kick');
+    rb.step(12);
+    const after = foe.hp;
+    const posed = rb.hero.st === 'stomp' || rb.hero.st === 'idle' || rb.hero.st === 'walk';
+    rb.press('kick');
+    rb.step(4);
+    const second = foe.hp;
+    rb.step(30);
+    foe.st = 'down'; foe.tm = 80; foe.dead = false;
+    const before = foe.hp;
+    rb.press('kick');
+    rb.step(12);
+    return { beforeFirst: 40, after, second, later: foe.hp, before, posed, cd: foe.stompCD, stomps: foe.stomps };
+  });
+  check('the first kick stomps for modest damage', stomp.after < 40 && stomp.after >= 30 && stomp.posed, stomp);
+  check('a second kick during the cooldown does not stack', stomp.second === stomp.after, stomp);
+  check('a later stomp hits for less', stomp.later < stomp.before && (stomp.before - stomp.later) < (40 - stomp.after), stomp);
+
+  const chair = await page.evaluate(() => {
+    const rb = window.__rb;
+    rb.start();
+    window.__paused = true;
+    const foe = rb.enemies[0];
+    const ring = rb.ring;
+    foe.frozen = true; foe.x = 100; foe.y = 170; foe.z = 0; foe.st = 'idle'; foe.hp = 80; foe.dead = false; foe.hits = 0; foe._rx = foe.x; foe._ry = foe.y;
+    const outside = rb.objs().filter(o => (o.type === 'chair' || o.type === 'sledge') && (o.x < ring.L || o.x > ring.R));
+    const c = rb.objs().find(o => o.type === 'chair');
+    rb.hero.x = c.x; rb.hero.y = c.y; rb.hero.z = 0; rb.hero.st = 'idle'; rb.hero.hold = null; rb.hero._rx = c.x; rb.hero._ry = c.y;
+    rb.press('punch');
+    rb.step(4);
+    const held = rb.hero.hold && rb.hero.hold.type;
+    rb.hero.x = foe.x - 14; rb.hero.y = foe.y; rb.hero.face = 1; rb.hero._rx = rb.hero.x; rb.hero._ry = rb.hero.y;
+    const bare = foe.hp;
+    rb.press('punch');
+    rb.step(16);
+    return { outside: outside.length, held, hp: foe.hp, bare, st: foe.st, seam: Math.abs(foe.x - ring.L) < 3.4 || Math.abs(foe.x - ring.R) < 3.4 };
+  });
+  check('chairs and sledges sit outside the ring and punch picks one up', chair.outside >= 2 && chair.held === 'chair', chair);
+  check('a chair swing knocks down and stays off the rope line', chair.hp < chair.bare && (chair.st === 'down' || chair.st === 'hurt') && chair.seam === false, chair);
 });
 
 async function main() {
