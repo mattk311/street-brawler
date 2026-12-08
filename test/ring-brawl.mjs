@@ -139,6 +139,125 @@ test('a weapon comes out from under the ring', async (page) => {
   check('reaching under the apron pulls a prop', got.known && ['chair', 'sledge', 'bat', 'sword', 'ladder'].includes(got.id), got);
 });
 
+test('double-tap runs and the ropes need a second tap', async (page) => {
+  const help = await page.evaluate(async (origin) => {
+    const html = await (await fetch(origin + '/wrestling/index.html')).text();
+    const sw = await (await fetch(origin + '/wrestling/sw.js')).text();
+    return {
+      run: html.includes('DOUBLE-TAP TO RUN'),
+      ropes: html.includes('DOUBLE-TAP THE ROPES'),
+      cache: /const CACHE = '([^']+)'/.exec(sw)?.[1] || ''
+    };
+  }, page.url().replace(/\/wrestling\/index\.html.*$/, ''));
+  check('help text explains the double-tap', help.run && help.ropes, help);
+  check('wrestling cache is ring-brawl-v3', help.cache === 'ring-brawl-v3', help.cache);
+
+  const walked = await page.evaluate(() => {
+    const rb = window.__rb;
+    rb.fight();
+    const ring = rb.ring();
+    rb.hero.x = 230; rb.hero.y = 176; rb.hero.st = 'idle'; rb.hero.run = false;
+    rb.hold('right', true);
+    rb.step(8);
+    const x = rb.hero.x;
+    rb.hold('right', false);
+    return { x, run: rb.hero.run, st: rb.hero.st, start: 230 };
+  });
+  check('holding a direction walks and does not run', !walked.run && walked.x > walked.start && walked.x - walked.start < 20, walked);
+
+  const ran = await page.evaluate(() => {
+    const rb = window.__rb;
+    rb.fight();
+    rb.hero.x = 230; rb.hero.y = 176; rb.hero.st = 'idle'; rb.hero.run = false; rb.hero.tapAt = { left: 0, right: 0 };
+    rb.press('right'); rb.step(1);
+    rb.press('right'); rb.step(1);
+    const started = rb.hero.run === true || rb.hero.st === 'run';
+    rb.hold('right', true);
+    rb.step(6);
+    const moving = rb.hero.x;
+    rb.hold('right', false);
+    rb.step(2);
+    return { started, x: moving, runAfter: rb.hero.run, st: rb.hero.st };
+  });
+  check('a second tap within the window starts a run', ran.started && ran.x > 245, ran);
+  check('letting go of the direction stops the run', ran.runAfter === false, ran);
+
+  const bounced = await page.evaluate(() => {
+    const rb = window.__rb;
+    rb.fight();
+    const ring = rb.ring();
+    rb.hero.x = 220; rb.hero.y = 176; rb.hero.st = 'idle'; rb.hero.run = false; rb.hero.didRoll = false; rb.hero.tapAt = { left: 0, right: 0 };
+    rb.press('right'); rb.step(1);
+    rb.press('right'); rb.step(1);
+    rb.hold('right', true);
+    rb.step(50);
+    rb.hold('right', false);
+    return { x: rb.hero.x, rolled: rb.hero.didRoll, ringR: ring.R };
+  });
+  check('running into the ropes from mid-ring stays inside', bounced.x < bounced.ringR && bounced.rolled === false, bounced);
+
+  const blocked = await page.evaluate(() => {
+    const rb = window.__rb;
+    rb.fight();
+    const ring = rb.ring();
+    rb.hero.x = ring.R - 20; rb.hero.y = 176; rb.hero.st = 'idle'; rb.hero.run = false; rb.hero.didRoll = false;
+    rb.foe.st = 'down'; rb.foe.downT = 999; rb.foe.hp = 40; rb.foe.x = 180;
+    rb.hold('right', true);
+    rb.step(20);
+    rb.hold('right', false);
+    return { x: rb.hero.x, rolled: rb.hero.didRoll, stop: ring.R - ring.in };
+  });
+  check('a walk stops at the ropes', blocked.x <= blocked.stop + 0.2 && blocked.rolled === false, blocked);
+
+  const left = await page.evaluate(() => {
+    const rb = window.__rb;
+    rb.fight();
+    const ring = rb.ring();
+    rb.hero.x = ring.R - ring.in; rb.hero.y = 176; rb.hero.st = 'idle'; rb.hero.run = false; rb.hero.didRoll = false; rb.hero.tapAt = { left: 0, right: 0 };
+    rb.press('right'); rb.step(1);
+    rb.press('right'); rb.step(1);
+    rb.hold('right', true);
+    rb.step(20);
+    rb.hold('right', false);
+    return { x: rb.hero.x, rolled: rb.hero.didRoll, ringR: ring.R, st: rb.hero.st };
+  });
+  check('a double-tap at the ropes steps out of the ring', left.x > left.ringR && left.rolled === true, left);
+
+  const back = await page.evaluate(() => {
+    const rb = window.__rb;
+    rb.fight();
+    const ring = rb.ring();
+    rb.hero.x = ring.R + 24; rb.hero.y = 176; rb.hero.st = 'idle'; rb.hero.run = false; rb.hero.didRoll = false; rb.hero.tapAt = { left: 0, right: 0 };
+    rb.press('left'); rb.step(1);
+    rb.press('left'); rb.step(1);
+    rb.hold('left', true);
+    rb.step(24);
+    rb.hold('left', false);
+    return { x: rb.hero.x, rolled: rb.hero.didRoll, ringR: ring.R };
+  });
+  check('a double-tap toward the ring steps back in', back.x < back.ringR && back.rolled === true, back);
+
+  const hit = await page.evaluate(() => {
+    const rb = window.__rb;
+    rb.fight();
+    rb.hero.x = 240; rb.hero.run = true; rb.hero.st = 'run'; rb.hero.runDir = 1;
+    rb.foe.cpu = true; rb.foe.x = rb.hero.x + 12; rb.foe.y = rb.hero.y; rb.foe.face = -1; rb.foe.st = 'punch'; rb.foe.tm = 5;
+    rb.step(2);
+    return { run: rb.hero.run, st: rb.hero.st };
+  });
+  check('getting hit stops the run', hit.run === false && hit.st !== 'run', hit);
+
+  const ai = await page.evaluate(() => {
+    const rb = window.__rb;
+    rb.fight();
+    rb.sendOut();
+    rb.step(50);
+    const ring = rb.ring();
+    return { x: rb.foe.x, rolled: rb.foe.didRoll, hold: rb.foe.hold && rb.foe.hold.id, ringR: ring.R };
+  });
+  check('the AI rolls out of the ring for a weapon', ai.rolled === true && !!ai.hold, ai);
+});
+
 test('touch layout includes pin and taunt', async (page) => {
   await page.setViewport({ width: 390, height: 780, hasTouch: true, isMobile: true });
   const buttons = await page.evaluate(() => {
