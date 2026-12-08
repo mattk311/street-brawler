@@ -577,11 +577,17 @@ function buildObjSprites(){
   OSPR.crate=mkSpr(24,22,12,20,r=>{r.poly([[2,3],[22,3],[22,20],[2,20]],tones('#b87838'));const dk=u32('#6a3c14'),lt=u32('#e0a860');
     r.rect(2,3,20,2,dk);r.rect(2,18,20,2,dk);r.rect(2,3,2,17,dk);r.rect(20,3,2,17,dk);for(let i=0;i<14;i++){r.rect(4+i*1.2,5+i,2,1,dk);}r.rect(4,5,16,1,lt);});
   OSPR.pipe=mkSpr(32,10,16,8,r=>{r.cap(3,5,29,5,2.2,tones('#a8acb8'),rim);r.cap(2,5,4,5,3,tones('#70747e'),rim);r.cap(28,5,30,5,3,tones('#70747e'),rim);});
-  OSPR.chair=mkSpr(28,30,14,28,r=>{const s=tones('#d5dbe4');
-    r.cap(7,5,7,16,1.4,s,rim);r.cap(21,5,21,16,1.4,s,rim);r.cap(7,6,21,6,1.3,s,rim);r.cap(7,12,21,12,1.2,s,rim);
-    r.poly([[3,16],[25,16],[27,22],[1,22]],s);r.cap(5,21,4,28,1.15,s,rim);r.cap(23,21,24,28,1.15,s,rim);});
-  OSPR.sledge=mkSpr(34,18,22,14,r=>{const w=tones('#8a5a28'),s=tones('#c5ccd4');
-    r.cap(3,9,18,9,1.7,w,rim);r.poly([[16,3],[31,3],[31,14],[16,14]],s);r.rect(18,5,8,2,u32('#f4f7fb'));r.rect(17,11,10,1,u32('#6a7078'));});
+  // Folded steel chair: seat and back shut together, two leg tubes, a metal highlight. Never an open chair.
+  OSPR.chair=mkSpr(42,18,21,15,r=>{const slab=tones('#d7e0ea'),tube=tones('#808c9c'),bright=tones('#f7fbff');
+    r.cap(3,14,39,14,1.8,tube,rim);
+    r.poly([[5,6],[38,6],[37,13],[6,13]],slab);
+    r.rect(8,6,26,2,u32('#ffffff'));r.rect(10,10,16,1,u32('#6e7c8e'));
+    r.cap(4,7,38,7,1.65,bright,rim);
+    r.disc(14,9,1.5,tones('#ffffff'));r.disc(28,9,1.5,tones('#c9d3df'));});
+  OSPR.bat=mkSpr(44,14,30,11,r=>{const wood=tones('#e6b45e'),tape=tones('#2a262a');
+    r.cap(16,7,38,7,3.2,wood,rim);r.cap(9,7,18,7,2.05,wood,rim);
+    r.cap(4,7,10,7,1.55,tape,rim);r.disc(2.3,7,2.1,tones('#141216'));
+    r.rect(20,4,12,1,u32('#fff3c8'));r.rect(5,6,4,1,u32('#5c565a'));});
   OSPR.rock=mkSpr(16,13,8,12,r=>{r.disc(8,7,5.2,tones('#8a8070'));r.disc(5,8,3.4,tones('#7a7060'));r.disc(11,8,3.2,tones('#857b6a'));});
   OSPR.knife=mkSpr(18,8,9,4,r=>{r.cap(2,4,8,4,1.6,tones('#6a3a18'),rim);r.cap(8,4,16,3.6,1.5,tones('#e8eaf4'),rim);});
   OSPR.bullet=mkSpr(12,6,6,3,r=>{r.cap(2,3,10,3,1.6,tones('#ffe060'));r.cap(7,3,10,3,1.2,tones('#ffffff'));});
@@ -826,6 +832,7 @@ const sfx={
   power(){tone(900,0.2,'sawtooth',0.15,0,0,200);noise(0.2,0.3,0,0,800);},
   thud(){tone(90,0.1,'triangle',0.35,0,0,50);},
   clang(){tone(220,0.07,'square',0.22,0,0,90);tone(640,0.05,'square',0.1);noise(0.06,0.25);},
+  crack(){noise(0.07,0.55,0,0,600);tone(160,0.05,'square',0.22,0,0,70);tone(90,0.12,'triangle',0.28);},
   twang(){tone(140,0.14,'triangle',0.28,0,0,50);tone(280,0.2,'square',0.12,0.05,0,90);},
   grab(){tone(440,0.06,'square',0.15,0,0,660);},
   clear(){if(!AC)return;const t=AC.currentTime;[523,659,784,659,784,1047].forEach((f,i)=>tone(f,0.13,'square',0.18,t+i*0.1));},
@@ -994,12 +1001,12 @@ const ALIENS=[
   {key:'zeep',name:'ZEEP',hp:360,sc:0.95,coin:20,laser:8,cd:22,guard:0.18,spd:1.25},
   {key:'vex',name:'VEX',hp:450,sc:1.08,coin:25,laser:11,cd:26,guard:0.32,spd:1.05},
   {key:'zark',name:'COMMANDER ZARK',hp:580,sc:1.18,coin:40,laser:14,cd:24,guard:0.45,spd:0.9}];
-const OBJDMG={trash:15,crate:16,pipe:13,rock:12,nunchuck:14,knife:18,chair:16,sledge:20};
+const OBJDMG={trash:15,crate:16,pipe:13,rock:12,nunchuck:14,knife:18,chair:16,bat:20};
 // v4 boss weapons the hero can pick up. ammo = shots/uses (Infinity = melee weapon kept until thrown or map change)
 const WEAPONS={nunchuck:{name:'NUNCHUCKS',ammo:Infinity,hand:true},knife:{name:'KNIFE',ammo:Infinity,hand:true},
   dynamite:{name:'DYNAMITE',ammo:3},bomb:{name:'BOMBS',ammo:3},pistol:{name:'PISTOL',ammo:6,hand:true},shotgun:{name:'SHOTGUN',ammo:4,hand:true},
   taser:{name:'TASER',ammo:5,hand:true},uzi:{name:'UZI',ammo:12,hand:true},
-  chair:{name:'CHAIR',ammo:4,hand:false},sledge:{name:'SLEDGE',ammo:5,hand:false}};
+  chair:{name:'CHAIR',ammo:4,hand:false},bat:{name:'BAT',ammo:5,hand:false}};
 // v5 ground weapons (placed on every map, restocked on each visit) - usable by the hero AND by gang members
 const GANG_W=['taser','pistol','uzi'];
 const GROUND_N=[2,2,3,3,4,4,5];
@@ -1200,7 +1207,7 @@ function beginCard(){
 function ringBoot(){cardI=0;resultKind='';beginCard();}
 const RING_PROPS=[
   {id:0,type:'chair',x:118,y:158},{id:1,type:'chair',x:394,y:192},
-  {id:2,type:'sledge',x:116,y:190},{id:3,type:'sledge',x:396,y:156}
+  {id:2,type:'bat',x:116,y:190},{id:3,type:'bat',x:396,y:156}
 ];
 function spawnRingProps(){
   for(const p of RING_PROPS){
@@ -1756,9 +1763,10 @@ function updHero(){
     else if(h.st==='nswing'){if(h.tm===h.act||h.tm===h.act+6||h.tm===h.act+12){sfx.swing();meleeHit(h,31,h.tm===h.act+12?8:6,h.tm===h.act+12?'kick':'nun');}}
     else if(h.tm===h.act){if(h.st==='punch')meleeHit(h,21,pD(5),'punch');else if(h.st==='kick')meleeHit(h,24,kD(8),'kick');
       else if(h.st==='stomp')doStomp(h,h.stompVic&&h.stompVic.st==='down'?h.stompVic:foeDownedNear(h,26));
-      else if(h.st==='swing'){const t=h.hold&&h.hold.type,prop=t==='chair'||t==='sledge';
-        if(meleeHit(h,prop?(t==='sledge'?36:33):31,t==='sledge'?18:t==='chair'?14:11,prop?t:'pipe')){
-          if(prop){sfx.clang();shake=Math.max(shake,t==='sledge'?6:4);wearHold(h);}
+      else if(h.st==='swing'){const t=h.hold&&h.hold.type,prop=t==='chair'||t==='bat';
+        if(meleeHit(h,prop?(t==='bat'?36:33):31,t==='bat'?18:t==='chair'?14:11,prop?t:'pipe')){
+          if(t==='chair'){sfx.clang();shake=Math.max(shake,4);wearHold(h);}
+          else if(t==='bat'){sfx.crack();shake=Math.max(shake,6);wearHold(h);}
         }else if(prop)sfx.swing();
       }else if(h.st==='slash'){sfx.knife();meleeHit(h,27,10,'pipe');}
       else if(h.st==='fire'&&h.hold&&heldW()!=='uzi')weaponAct();
@@ -1796,7 +1804,7 @@ function updHero(){
   const w=heldW();
   if(buf.punch){buf.punch=0;
     if(h.hold){if(w==='nunchuck')startAtk('nswing');else if(w==='knife')startAtk('slash');else if(w==='pistol'||w==='shotgun'||w==='uzi')startAtk('fire');else if(w==='taser')startAtk('zap');
-      else{h.rollIt=false;startAtk((h.hold.type==='pipe'||h.hold.type==='chair'||h.hold.type==='sledge')?'swing':'throw');}}
+      else{h.rollIt=false;startAtk((h.hold.type==='pipe'||h.hold.type==='chair'||h.hold.type==='bat')?'swing':'throw');}}
     else{const o=nearObj();if(o){h.hold=o;o.st='held';h.st='pickup';h.tm=0;h.dur=8;h.act=99;sfx.grab();
         if(o.weapon)pop(h.x,h.y-50,WEAPONS[o.type].name+'!','#ffe040');}else startAtk(h.char==='skater'?'ndash':'punch');}
     return;}
@@ -1868,7 +1876,7 @@ function hurtEnemy(e,dmg,dir,kind){
   if(kind==='trip'){knock(e,dir,false,kind);return;}
   if(kind==='finisher'){knock(e,dir,e.hp<=0,kind);return;}
   if(e.weap&&(kind==='kick'||kind==='jkick'||kind==='pipe'||kind==='nun'||kind==='trip'))dropGangWeapon(e,dir); // knock it out of his hands
-  if(kind==='chair'||kind==='sledge'||kind==='throw'||kind==='jkick'||kind==='dash'||kind==='body'||kind==='land'||kind==='clothes'||kind==='slam'||kind==='suplex'||kind==='splash'||kind==='dropkick'||((kind==='kick'||kind==='pipe')&&e.hits>=2)||e.hits>=4)knock(e,dir,false,kind);
+  if(kind==='chair'||kind==='bat'||kind==='throw'||kind==='jkick'||kind==='dash'||kind==='body'||kind==='land'||kind==='clothes'||kind==='slam'||kind==='suplex'||kind==='splash'||kind==='dropkick'||((kind==='kick'||kind==='pipe')&&e.hits>=2)||e.hits>=4)knock(e,dir,false,kind);
   else{e.st='hurt';e.tm=16;e.vx=dir*1.2;}
 }
 function dropWeapon(e,dir){const k=e.boss.kind;if(!WEAPONS[k])return;e.armed=false;e.unarmedT=0;e.extraKnife=0;e.reload=0;
@@ -1880,7 +1888,7 @@ function knock(e,dir,dead,kind){if(e.boss&&e.armed&&e.boss.kind!=='titan')dropWe
   const popHead=cometPunch&&dead&&!e.boss&&!e.alien;
   if(!e.boss)dropProp(e,dir);
   let vz=2.4,vx=dir*1.8;
-  if(kind==='sledge'){vz=3.4;vx=dir*2.8;}else if(kind==='chair'){vz=3;vx=dir*2.4;}
+  if(kind==='bat'){vz=3.4;vx=dir*2.8;}else if(kind==='chair'){vz=3;vx=dir*2.4;}
   if(popHead){vz=5.8;vx=dir*3.3;e.headless=true;popToyHead(e,dir);fx.push({k:'burst',x:e.x,y:e.y,z:(e.z||0)+28,t:22});}
   else if(cometPunch&&(e.boss||e.alien)){vz=dead?4.6:3.8;vx=dir*(dead?3.2:3.6);}
   e.st='down';e.vz=vz;e.z=Math.max(e.z,popHead?10:0.01);e.vx=vx;e.tm=dead?(e.boss?120:popHead?110:70):(e.boss?70:55);e.dead=dead;e.hits=0;
@@ -1959,11 +1967,11 @@ function ai(e){
     if(e.seekW){const o=e.seekW;
       if(!o||o.st!=='ground'||!objs.includes(o)){e.seekW=null;}
       else{ringHopTo(e,o.x,o.y);const dx=o.x-e.x,dy=o.y-e.y;
-        if(Math.abs(dx)<12&&Math.abs(dy)<8){e.propW=o;o.st='held';o.owner=e;e.seekW=null;sfx.grab();pop(e.x,e.y-42,o.type==='chair'?'CHAIR!':'SLEDGE!','#ffe040');return;}
+        if(Math.abs(dx)<12&&Math.abs(dy)<8){e.propW=o;o.st='held';o.owner=e;e.seekW=null;sfx.grab();pop(e.x,e.y-42,o.type==='chair'?'CHAIR!':'BAT!','#ffe040');return;}
         moveBounded(e,e.x+Math.sign(dx)*Math.min(Math.abs(dx),e.T.spd*1.05),e.y+Math.sign(dy)*Math.min(Math.abs(dy),e.T.spd*0.75));
         e.face=dx<0?-1:1;e.st='walk';return;}}
     else if(e.age>45&&Math.random()<0.015){let best=null,bd=240;
-      for(const o of objs){if((o.type!=='chair'&&o.type!=='sledge')||o.st!=='ground')continue;if(enemies.some(x=>x.seekW===o||x.propW===o))continue;
+      for(const o of objs){if((o.type!=='chair'&&o.type!=='bat')||o.st!=='ground')continue;if(enemies.some(x=>x.seekW===o||x.propW===o))continue;
         const d=Math.abs(o.x-e.x)+Math.abs(o.y-e.y);if(d<bd){bd=d;best=o;}}
       if(best){e.seekW=best;return;}}}
   if(e.ropeBoost>0)e.ropeBoost--;
@@ -2039,8 +2047,8 @@ function updEnemy(e){
     case 'grabbed':updGrabbed(e);break;
     case 'thrown':updThrown(e);break;
     case 'stomp':e.face=hero.x>=e.x?1:-1;if(e.tm===6)doStomp(e,hero.st==='down'?hero:null);if(--e.tm<=0){e.st='recover';e.tm=14;}break;
-    case 'wswing':e.face=hero.x>=e.x?1:-1;if(e.tm===7&&e.propW){const t=e.propW.type,dmg=t==='sledge'?16:12;
-      if(Math.abs(hero.x-e.x)<30&&Math.abs(hero.y-e.y)<12&&hero.z<gnd(hero.x,hero.y)+20){hurtHero(dmg,e.face,true);sfx.clang();shake=Math.max(shake,5);fx.push({k:'burst',x:hero.x,y:hero.y,z:(hero.z||0)+12,t:12});
+    case 'wswing':e.face=hero.x>=e.x?1:-1;if(e.tm===7&&e.propW){const t=e.propW.type,dmg=t==='bat'?16:12;
+      if(Math.abs(hero.x-e.x)<30&&Math.abs(hero.y-e.y)<12&&hero.z<gnd(hero.x,hero.y)+20){hurtHero(dmg,e.face,true);if(t==='bat')sfx.crack();else sfx.clang();shake=Math.max(shake,5);fx.push({k:'burst',x:hero.x,y:hero.y,z:(hero.z||0)+12,t:12});
         e.propW.ammo=(e.propW.ammo||1)-1;if(e.propW.ammo<=0){const o=e.propW;e.propW=null;o.owner=null;o.st='gone';o.respawn=240;pop(e.x,e.y-36,'BROKEN!','#ffe040');}}}
       if(--e.tm<=0){e.st='recover';e.tm=16;}break;
     case 'hurt':moveBounded(e,e.x+e.vx,e.y);if(e._blocked)e.vx*=0.4;else e.vx*=0.85;if(--e.tm<=0){e.st='walk';e.cd=Math.max(e.cd,20);}break;
@@ -2433,7 +2441,7 @@ function drawFighter(f){
     for(let a=0;a<8;a++){const ang=a*0.785;R(Math.round(x+Math.cos(ang)*18*sc)-1,Math.round(y-30*sc+Math.sin(ang)*20*sc)-1,3,3,col);}}
   if(f.stompFX>0||(f.st==='down'&&!air(f)&&(!f.hero||f.hp>0)))drawStars(x-d*12*sc,y-14*sc,sc);
   const prop=f.hero?f.hold:f.propW;
-  if(prop&&(prop.type==='chair'||prop.type==='sledge')&&prop.st!=='gone'){const ext=(f.st==='swing'||f.st==='wswing')&&f.tm>=(f.act||7)?18:8;drawObjAt(prop.type,x+d*ext,y-22);}
+  if(prop&&(prop.type==='chair'||prop.type==='bat')&&prop.st!=='gone'){const ext=(f.st==='swing'||f.st==='wswing')&&f.tm>=(f.act||7)?22:10;drawSpr(OSPR[prop.type],x+d*ext,y-30,d||1);}
   if(!f.hero&&!f.boss&&f.hitT>0&&f.st!=='down'){const w=Math.max(0,Math.round(22*f.hp/f.max)),by=y-Math.round(62*sc);R(x-12,by,24,4,OUTL);R(x-11,by+1,22,2,'#601010');R(x-11,by+1,w,2,'#f84040');}
 }
 const OBJ_SPR={dynamite:'dynamite',bomb:'bombpack'};
@@ -2601,7 +2609,7 @@ function drawWorld(){
     else if(it.c){const c=it.c;drawObjAt('coin'+((c.t>>2)%4),scrX(c.x),scrY(c.y)-Math.round(c.z*SX));}
     else if(it.s)drawShot(it.s);
     else{drawFighter(it.f);
-      if(it.f===hero&&hero.hold&&!(heldW()&&WEAPONS[heldW()].hand)){const n=spriteName(hero);if(n!=='swing'&&n!=='swingW')drawObjAt(hero.hold.type,scrX(hero.x),scrY(hero.y)-Math.round(hero.z*SX)-52);}}}
+      if(it.f===hero&&hero.hold&&!(heldW()&&WEAPONS[heldW()].hand)&&hero.hold.type!=='chair'&&hero.hold.type!=='bat'){const n=spriteName(hero);if(n!=='swing'&&n!=='swingW')drawObjAt(hero.hold.type,scrX(hero.x),scrY(hero.y)-Math.round(hero.z*SX)-52);}}}
   drawRing(true);
   if(bg.fg)ctx.drawImage(bg.fg,Math.round(camPx*1.2),0,SW,SH,0,0,SW,SH);
   if(hero&&!hero.hold&&state==='play'&&hero.z===0){const o=nearObj();if(o&&(frame>>3)&1){const x=scrX(o.x),y=scrY(o.y)-30;R(x-4,y,9,2,'#ffe040');R(x-3,y+2,7,2,'#ffe040');R(x-1,y+4,3,2,'#ffe040');}}
@@ -2688,7 +2696,7 @@ function drawTitle(){
   const items=titleItems(),g=menuGeom();
   items.forEach((it,i)=>{const y=g.y0+i*g.rh,sel=i===titleSel,w=SW-40;panel(20,y-2,w,g.rh-1,sel?0.9:0.6);if(sel)R(21,y-1,w-2,g.rh-3,'#2a3a90');text(it[0],SW/2,y,sel?'#ffe040':'#ffffff',1,'center');});
   if(items.length<=4){const hy=g.y0+items.length*g.rh+2;panel(6,hy,SW-12,SH-hy-4,0.7);
-    ['ARROWS WALK. DOUBLE-TAP TO RUN','PUNCH Z  KICK X  JUMP C  RAGE V','KICK STOMPS A DOWNED FOE. PUNCH LIFTS A CHAIR.'].forEach((l,i)=>text(l,SW/2,hy+4+i*10,i===2?'#9cf':'#fff',1,'center'));}
+    ['ARROWS WALK. DOUBLE-TAP TO RUN','PUNCH Z  KICK X  JUMP C  RAGE V','KICK STOMPS A DOWNED FOE. PUNCH LIFTS A CHAIR OR BAT.'].forEach((l,i)=>text(l,SW/2,hy+4+i*10,i===2?'#9cf':'#fff',1,'center'));}
 }
 function drawBadges(){R(0,0,SW,SH,'#100818');text('BADGES',SW/2,6,'#ffe040',2,'center');text('COINS $'+wallet,SW-6,6,'#ffe040',1,'right');
   BADGES.forEach((b,i)=>{const y=24+i*22,on=!!badges[b.id];panel(8,y,SW-16,20,0.85);text(b.name,14,y+1,on?'#ffe040':'#888');text(b.desc,14,y+10,on?'#fff':'#666');text(on?'GOT':'+'+b.coins,SW-14,y+5,on?'#78f878':'#ffe040',1,'right');});
@@ -2879,7 +2887,17 @@ window.__rb={
       if(e){e.frozen=true;e.x=40;e.y=130;e.st='idle';}
       hero.st='dash';hero.tm=0;hero.dur=24;hero.vx=3.2;hero.z=RING.H;hero.vz=0;hero.dashHits=[];window.__rb.step(40);
       hero.st='walk';hero.face=1;hero.vx=0;cam=hero.x-80;}
-    if(kind==='chair'){const c=objs.find(o=>o.type==='chair');const fy=c?c.y:170,fx=(c?c.x:100)+28;
+    if(kind==='chairfloor'){park(RING.L-48,170,0,'idle');
+      objs.forEach(o=>{if(o.type==='chair'||o.type==='bat'){o.x=30;o.y=130;o.st='ground';o.z=0;}});
+      const c=objs.find(o=>o.type==='chair');if(c){c.x=RING.L-28;c.y=178;c.z=0;c.st='ground';c.owner=null;}
+      if(e){e.frozen=true;e.x=420;e.y=140;e.st='idle';}cam=(c?c.x:RING.L)-40;}
+    if(kind==='bat'){objs.forEach(o=>{if(o.type==='chair'||o.type==='bat'){o.x=12;o.y=130;o.st='ground';}});
+      const b=objs.find(o=>o.type==='bat');const fy=176,fx=150;
+      park(fx-18,fy,0,'swing');hero.tm=9;hero.act=8;hero.dur=22;hero.face=1;
+      if(b){b.x=fx;b.y=fy;hero.hold=b;b.st='held';b.owner=hero;}
+      if(e){e.x=fx;e.y=fy;e.z=0;e.st='hurt';e.tm=8;e.hp=40;e.face=-1;e.frozen=true;e._rx=e.x;e._ry=e.y;}cam=hero.x-70;}
+    if(kind==='chair'){objs.forEach(o=>{if(o.type==='chair'||o.type==='bat'){o.x=12;o.y=130;o.st='ground';}});
+      const c=objs.find(o=>o.type==='chair');const fy=176,fx=150;
       park(fx-16,fy,0,'swing');hero.tm=9;hero.act=8;hero.dur=22;hero.face=1;
       if(c){hero.hold=c;c.st='held';c.owner=hero;}
       if(e){e.x=fx;e.y=fy;e.z=0;e.st='hurt';e.tm=8;e.hp=40;e.face=-1;e.frozen=true;e._rx=e.x;e._ry=e.y;}cam=hero.x-70;}
