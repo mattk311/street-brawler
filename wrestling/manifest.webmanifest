@@ -1,7 +1,7 @@
 {
   "name": "Ring Brawl",
   "short_name": "Ring Brawl",
-  "description": "A cartoon pro-wrestling match. Pins, finishers, and props under the ring.",
+  "description": "Street Brawler in one raised wrestling ring. Knock out the card.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
