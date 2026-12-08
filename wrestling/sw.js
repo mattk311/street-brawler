@@ -1,5 +1,5 @@
 /* Ring Brawl service worker. Own cache, separate from Street Brawler. */
-const CACHE = 'ring-brawl-v5';
+const CACHE = 'ring-brawl-v6';
 const ASSETS = ['./', './index.html', './manifest.webmanifest'];
 
 self.addEventListener('install', event => {
