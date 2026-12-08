@@ -70,14 +70,17 @@ test('ring brawl is the brawler engine in one ring', async (page) => {
       rb2: html.includes("rb2_save"),
       cb2: html.includes('cb2_'),
       oldPin: html.includes('PIN F'),
-      help: html.includes('KICK STOMPS A DOWNED FOE') && html.includes('PUNCH LIFTS A CHAIR'),
+      help: html.includes('KICK STOMPS A DOWNED FOE') && html.includes('PUNCH LIFTS A CHAIR OR BAT'),
+      sledge: /sledge/i.test(html),
+      bat: html.includes("name:'BAT'") && html.includes("type:'bat'"),
       cache: /const CACHE = '([^']+)'/.exec(sw)?.[1] || ''
     };
   }, page.url().replace(/\/wrestling\/index\.html.*$/, ''));
   check('the page is titled Ring Brawl', info.title, info);
   check('saves use rb2_ and do not use cb2_', info.rb2 && info.cb2 === false, info);
   check('the old pin-and-finisher game is gone', info.oldPin === false, info);
-  check('wrestling cache is ring-brawl-v6', info.cache === 'ring-brawl-v6', info.cache);
+  check('wrestling cache is ring-brawl-v7', info.cache === 'ring-brawl-v7', info.cache);
+  check('the sledgehammer is gone and the bat is named', !info.sledge && info.bat, info);
   check('help mentions stomps and chairs', info.help === true, info);
 });
 
@@ -217,7 +220,7 @@ test('a kick stomps a downed opponent and a chair hits harder than a punch', asy
     const foe = rb.enemies[0];
     const ring = rb.ring;
     foe.frozen = true; foe.x = 100; foe.y = 170; foe.z = 0; foe.st = 'idle'; foe.hp = 80; foe.dead = false; foe.hits = 0; foe._rx = foe.x; foe._ry = foe.y;
-    const outside = rb.objs().filter(o => (o.type === 'chair' || o.type === 'sledge') && (o.x < ring.L || o.x > ring.R));
+    const outside = rb.objs().filter(o => (o.type === 'chair' || o.type === 'bat') && (o.x < ring.L || o.x > ring.R));
     const c = rb.objs().find(o => o.type === 'chair');
     rb.hero.x = c.x; rb.hero.y = c.y; rb.hero.z = 0; rb.hero.st = 'idle'; rb.hero.hold = null; rb.hero._rx = c.x; rb.hero._ry = c.y;
     rb.press('punch');
@@ -229,7 +232,7 @@ test('a kick stomps a downed opponent and a chair hits harder than a punch', asy
     rb.step(16);
     return { outside: outside.length, held, hp: foe.hp, bare, st: foe.st, seam: Math.abs(foe.x - ring.L) < 3.4 || Math.abs(foe.x - ring.R) < 3.4 };
   });
-  check('chairs and sledges sit outside the ring and punch picks one up', chair.outside >= 2 && chair.held === 'chair', chair);
+  check('chairs and bats sit outside the ring and punch picks one up', chair.outside >= 2 && chair.held === 'chair', chair);
   check('a chair swing knocks down and stays off the rope line', chair.hp < chair.bare && (chair.st === 'down' || chair.st === 'hurt') && chair.seam === false, chair);
 });
 
