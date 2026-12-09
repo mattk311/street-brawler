@@ -79,7 +79,7 @@ test('ring brawl is the brawler engine in one ring', async (page) => {
   check('the page is titled Ring Brawl', info.title, info);
   check('saves use rb2_ and do not use cb2_', info.rb2 && info.cb2 === false, info);
   check('the old pin-and-finisher game is gone', info.oldPin === false, info);
-  check('wrestling cache is ring-brawl-v7', info.cache === 'ring-brawl-v7', info.cache);
+  check('wrestling cache is ring-brawl-v8', info.cache === 'ring-brawl-v8', info.cache);
   check('the sledgehammer is gone and the bat is named', !info.sledge && info.bat, info);
   check('help mentions stomps and chairs', info.help === true, info);
 });
@@ -309,11 +309,11 @@ test('running into the ropes bounces you back inside the ring', async (page) => 
     const midX = (ring.IL + ring.IR) / 2;
     h.x = midX; h.y = mid; h.z = ring.H; h.face = 1; h.st = 'idle'; h.vx = 0; h._rx = h.x; h._ry = h.y;
     foe.x = h.x + 16; foe.y = h.y; foe.z = ring.H; foe.st = 'idle'; foe.hp = 80; foe.frozen = true; foe.dead = false; foe.hits = 0; foe._rx = foe.x; foe._ry = foe.y;
-    h.ropeBoost = 20; h.ropeRun = 12;
+    h.bounceDir = 0; h.ropeBoost = 20; h.ropeRun = 12;
     rb.hold('right', false); rb.hold('left', false);
     rb.press('punch'); rb.step(20);
     const boosted = 80 - foe.hp;
-    h.x = midX; h.y = mid; h.z = ring.H; h.face = 1; h.st = 'idle'; h.vx = 0; h.ropeBoost = 0; h.ropeRun = 0; h._rx = h.x; h._ry = h.y;
+    h.x = midX; h.y = mid; h.z = ring.H; h.face = 1; h.st = 'idle'; h.vx = 0; h.bounceDir = 0; h.ropeBoost = 0; h.ropeRun = 0; h._rx = h.x; h._ry = h.y;
     foe.x = h.x + 16; foe.y = h.y; foe.z = ring.H; foe.hp = 80; foe.st = 'idle'; foe.dead = false; foe.hits = 0; foe._rx = foe.x; foe._ry = foe.y;
     rb.hold('right', true); rb.press('right'); rb.step(1); rb.step(5); rb.press('right'); rb.step(1);
     rb.press('punch'); rb.step(20);
@@ -348,6 +348,94 @@ test('fighters cannot float into the crowd', async (page) => {
     return { foe: { x: foe.x, y: foe.y, z: foe.z, st: foe.st }, hero: { x: rb.hero.x, y: rb.hero.y, z: rb.hero.z }, ok: lane(foe) && lane(rb.hero) };
   });
   check('an out-of-bounds fighter is snapped onto the floor', out.ok, out);
+});
+
+test('a touch grab can knee and throw on the ring, apron, and floor', async (page) => {
+  const out = await page.evaluate(() => {
+    const rb = window.__rb;
+    rb.start();
+    window.__paused = true;
+    const ring = rb.ring;
+    const spots = [
+      { name: 'ring', x: (ring.IL + ring.IR) / 2, y: (ring.IT + ring.IB) / 2, z: ring.H },
+      { name: 'apron', x: (ring.L + ring.IL) / 2, y: (ring.T + ring.B) / 2, z: ring.H },
+      { name: 'floor', x: ring.L - 36, y: (ring.T + ring.B) / 2, z: 0 }
+    ];
+    const results = [];
+    for (const s of spots) {
+      const foe = rb.enemies[0];
+      const h = rb.hero;
+      foe.frozen = true; foe.dead = false; foe.hp = 80; foe.st = 'idle'; foe.x = s.x + 10; foe.y = s.y; foe.z = s.z; foe.vx = 0; foe.vz = 0; foe._rx = foe.x; foe._ry = foe.y;
+      h.x = s.x; h.y = s.y; h.z = s.z; h.st = 'idle'; h.vx = 0; h.vz = 0; h.face = 1; h.hp = 80; h.hold = null; h._rx = h.x; h._ry = h.y; h.grabE = null;
+      rb.touch('left', false); rb.touch('right', false); rb.touch('punch', false); rb.touch('kick', false);
+      rb.touch('right', true); rb.press('right');
+      rb.step(14);
+      rb.touch('right', false);
+      const grabbed = h.st === 'clinch' && foe.st === 'grabbed' && Math.abs(foe.z - rb.gnd(foe.x, foe.y)) < 1.2;
+      rb.step(40);
+      const held = h.st === 'clinch' && foe.st === 'grabbed';
+      rb.touch('punch', true); rb.press('punch'); rb.step(2); rb.touch('punch', false);
+      const kneed = h.st === 'knee';
+      rb.step(22);
+      rb.touch('kick', true); rb.press('kick'); rb.step(12); rb.touch('kick', false);
+      const threw = foe.st === 'thrown' || foe.st === 'down' || foe.st === 'idle' || foe.st === 'hurt';
+      for (let i = 0; i < 70 && Math.abs(foe.z - rb.gnd(foe.x, foe.y)) > 1.2; i++) rb.step(1);
+      const seam = rb.seam(foe.x, foe.y);
+      results.push({
+        spot: s.name, grabbed, held, kneed, threw, hero: h.st, foe: foe.st,
+        z: +foe.z.toFixed(1), g: rb.gnd(foe.x, foe.y), seam, zone: rb.zoneOf(foe.x, foe.y)
+      });
+    }
+    const foe = rb.enemies[0], h = rb.hero, mid = (ring.IT + ring.IB) / 2;
+    foe.frozen = true; foe.hp = 4; foe.st = 'idle'; foe.x = (ring.IL + ring.IR) / 2 + 10; foe.y = mid; foe.z = ring.H; foe._rx = foe.x; foe._ry = foe.y;
+    h.x = foe.x - 12; h.y = mid; h.z = ring.H; h.st = 'idle'; h.face = 1; h._rx = h.x; h._ry = h.y; h.grabE = null;
+    rb.touch('right', true); rb.press('right'); rb.step(12); rb.touch('right', false);
+    rb.touch('punch', true); rb.press('punch'); rb.step(10); rb.touch('punch', false);
+    const hitBreak = foe.st !== 'grabbed' && h.st !== 'clinch';
+    return { results, hitBreak };
+  });
+  check('touch walking into a foe starts a grab that survives half a second', out.results.every(r => r.grabbed && r.held), out.results);
+  check('touch punch knees and touch kick throws', out.results.every(r => r.kneed && r.threw), out.results);
+  check('the throw lands on the surface and off the ropes', out.results.every(r => Math.abs(r.z - r.g) < 1.5 && r.seam === false && r.hero !== 'clinch' && r.foe !== 'grabbed'), out.results);
+  check('a hit during the grab lets go', out.hitBreak, out);
+});
+
+test('a touch double-tap runs and bounces off both ropes', async (page) => {
+  const out = await page.evaluate(() => {
+    const rb = window.__rb;
+    rb.start();
+    window.__paused = true;
+    const ring = rb.ring;
+    const foe = rb.enemies[0];
+    foe.frozen = true; foe.x = 40; foe.y = 130; foe.st = 'idle';
+    const runs = [];
+    for (const dir of ['right', 'left']) {
+      for (const y of [ring.IT + 8, (ring.IT + ring.IB) / 2, ring.IB - 8]) {
+        const h = rb.hero;
+        const sign = dir === 'right' ? 1 : -1;
+        h.x = sign > 0 ? ring.IR - 40 : ring.IL + 40;
+        h.y = y; h.z = ring.H; h.st = 'idle'; h.vx = 0; h.vz = 0; h.face = sign; h.bounceDir = 0; h.ropeRun = 0; h._rx = h.x; h._ry = h.y;
+        rb.touch('left', false); rb.touch('right', false);
+        rb.touch(dir, true); rb.press(dir); rb.step(1); rb.step(10); rb.press(dir); rb.step(1);
+        const started = rb.runDir === sign && h.st !== 'idle';
+        let saw = false, turned = false, kept = false;
+        const xAt = h.x;
+        for (let i = 0; i < 50 && !kept; i++) {
+          rb.step(1);
+          if (h.st === 'rope') saw = true;
+          if (saw && h.face === -sign && h.st === 'run' && (sign > 0 ? h.x < xAt - 4 : h.x > xAt + 4)) { turned = true; kept = rb.runDir === -sign; }
+        }
+        const inside = rb.zoneOf(h.x, h.y) === 'in';
+        rb.touch(dir, false); rb.step(4);
+        const released = rb.runDir === 0 || h.face === -sign;
+        runs.push({ dir, y: Math.round(y), started, saw, turned, kept, inside, released, st: h.st, face: h.face, run: rb.runDir });
+      }
+    }
+    return runs;
+  });
+  check('a touch re-press without letting go starts a run', out.every(r => r.started), out);
+  check('running into either rope bounces at every depth', out.every(r => r.saw && r.turned && r.inside), out);
+  check('after the bounce they keep the new direction while the old one is held', out.every(r => r.kept), out);
 });
 
 async function main() {

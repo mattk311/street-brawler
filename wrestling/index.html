@@ -163,12 +163,25 @@ function rescue(ent){
   }else ent.seamN=0;
   const moved=Math.hypot(ent.x-(ent._px==null?ent.x:ent._px),ent.y-(ent._py==null?ent.y:ent._py))>0.25||Math.abs((ent.z||0)-(ent._pz||0))>0.35;
   ent._px=ent.x;ent._py=ent.y;ent._pz=ent.z||0;
-  const free=ent.st==='idle'||ent.st==='walk'||ent.st==='run'||ent.st==='down'||ent.st==='hurt'||ent.st==='thrown'||ent.st==='getup'||ent.st==='grabbed'||ent.st==='stunned'||ent.st==='fly';
+  const grabbing=ent.st==='clinch'||ent.st==='knee'||ent.st==='bthrow'||ent.st==='pbomb'||ent.st==='ddt'||ent.st==='grabbed';
+  const free=ent.st==='idle'||ent.st==='walk'||ent.st==='run'||ent.st==='down'||ent.st==='hurt'||ent.st==='thrown'||ent.st==='getup'||ent.st==='stunned'||ent.st==='fly';
   const airborne=(ent.z||0)>g+1.1&&(ent.st==='jump'||ent.st==='jkick'||ent.st==='dash'||ent.st==='rope');
-  if(!free&&!airborne&&!sliding){
+  if(!free&&!airborne&&!sliding&&!grabbing){
     if(!moved)ent.lockN=(ent.lockN||0)+1;else ent.lockN=0;
-    if(ent.lockN>=30||(ent.dur&&ent.tm>(ent.dur+30))){ent.st='idle';ent.vx=0;ent.vz=0;if((ent.z||0)<g)ent.z=g;ent.tm=0;ent.lockN=0;ent.ropeRun=0;}
-  }else ent.lockN=0;
+    if(ent.lockN>=30||(ent.dur&&ent.tm>(ent.dur+30))){ent.st='idle';ent.vx=0;ent.vz=0;if((ent.z||0)<g)ent.z=g;ent.tm=0;ent.lockN=0;ent.ropeRun=0;ent.bounceDir=0;}
+  }else if(!grabbing)ent.lockN=0;
+}
+function settleGrab(){
+  const h=hero;if(!h)return;
+  const grabbing=h.st==='clinch'||h.st==='knee'||h.st==='bthrow'||h.st==='pbomb'||h.st==='ddt';
+  const e=h.grabE;
+  for(const en of enemies){if(en.st==='grabbed'&&h.grabE!==en){en.st='idle';en.vx=0;en.z=gnd(en.x,en.y);}}
+  if(e&&e.st==='grabbed'&&!grabbing){e.st='idle';e.vx=0;e.z=gnd(e.x,e.y);h.grabE=null;}
+  if(grabbing&&h.st!=='bthrow'&&h.st!=='pbomb'&&h.st!=='ddt'&&(!e||e.st!=='grabbed')){h.st='idle';h.grabE=null;}
+  if(grabbing||(e&&e.st==='grabbed')){
+    h.grabAge=(h.grabAge||0)+1;
+    if(h.grabAge>170){if(e&&e.st==='grabbed'){e.st='idle';e.vx=0;e.z=gnd(e.x,e.y);}h.grabE=null;if(grabbing)h.st='idle';h.vx=0;h.grabAge=0;}
+  }else h.grabAge=0;
 }
 const ZCAP=42;
 function clampPlay(ent){
@@ -187,10 +200,10 @@ function clampPlay(ent){
 }
 function ropeSideAt(ent,nx,ny){
   if(zoneOf(ent.x,ent.y)!=='in')return null;
-  if(nx>=RING.IR-6&&ent.x<RING.IR-6&&nx>ent.x)return 'right';
-  if(nx<=RING.IL+6&&ent.x>RING.IL+6&&nx<ent.x)return 'left';
-  if(ny<=RING.IT+5&&ent.y>RING.IT+5&&ny<ent.y)return 'back';
-  if(ny>=RING.IB-5&&ent.y<RING.IB-5&&ny>ent.y)return 'front';
+  if(nx>=ent.x-0.01&&(ent.x>=RING.IR-16||nx>=RING.IR-8))return 'right';
+  if(nx<=ent.x+0.01&&(ent.x<=RING.IL+16||nx<=RING.IL+8))return 'left';
+  if(ny<ent.y-0.01&&(ent.y<=RING.IT+12||ny<=RING.IT+6))return 'back';
+  if(ny>ent.y+0.01&&(ent.y>=RING.IB-12||ny>=RING.IB-6))return 'front';
   return null;
 }
 function startRopeBounce(ent,side){
@@ -205,7 +218,7 @@ function finishRopeBounce(ent){
   else if(side==='back')dir=ent.face||1;else if(side==='front')dir=ent.face||1;
   ent.face=dir;ent.ropeBoost=20;ent.st='run';ent.tm=0;ent.vx=dir*(ent.runSpd||2.6);
   if(side==='back')ent.ropeVY=1.1;else if(side==='front')ent.ropeVY=-1.1;else ent.ropeVY=0;
-  if(ent.hero||ent===hero){runDir=dir;hero.ropeRun=26;}
+  if(ent.hero||ent===hero){runDir=dir;hero.bounceDir=dir;hero.ropeRun=1;}
   else ent.runRope=32;
   ent.x+=dir*3;
   if(ent.ropeVY)ent.y+=ent.ropeVY*3;
@@ -910,12 +923,12 @@ function onTouch(e){
     else if(el&&el.closest&&el.closest('#btns'))owner[t.identifier]='btn';
     else{owner[t.identifier]='other';if(el===muteEl)toggleMute();else canvasTap(t.clientX,t.clientY);}}
   if(e.type==='touchend'||e.type==='touchcancel')for(const t of e.changedTouches)delete owner[t.identifier];
-  const tk={};KEYS.forEach(k=>tk[k]=false);let dp=false;
+  const tk={};KEYS.forEach(k=>tk[k]=false);let dp=false,dpadFresh=e.type==='touchstart'&&[...e.changedTouches].some(t=>owner[t.identifier]==='dpad');
   for(const t of e.touches){const o=owner[t.identifier];
     if(o==='dpad'){dpadDir(t,tk);dp=true;}
     else if(o==='btn'){const b=nearestBtn(t);if(b)tk[b.dataset.k]=true;}}
   if(!dp)knob.style.transform='';dpadEl.classList.toggle('on',dp);
-  KEYS.forEach(k=>{if(tk[k]&&!TK[k])LATCH[k]=true;TK[k]=tk[k];});
+  KEYS.forEach(k=>{if(tk[k]&&(!TK[k]||dpadFresh))LATCH[k]=true;TK[k]=tk[k];});
   btnEls.forEach(b=>b.classList.toggle('on',!!tk[b.dataset.k]));
 }
 ['touchstart','touchmove','touchend','touchcancel'].forEach(n=>document.addEventListener(n,onTouch,{passive:false}));
@@ -1014,7 +1027,7 @@ let WEAPON_SEEK_P=0.005; // per-frame chance an unarmed thug decides to go for a
 const maxArmed=()=>mapIdx<3?1:2;
 const armedCount=()=>enemies.filter(x=>!x.dead&&!x.boss&&(x.weap||x.seekW)).length;
 const EGUN={pistol:{dmg:10,burst:1,tele:38},uzi:{dmg:6,burst:3,tele:44}};
-const RUN_DBL=16; // frames (~250ms) between taps for a double-tap run
+const RUN_DBL=18; // frames (~300ms) between taps for a double-tap run, including a re-press that never fully released
 const SHOP=[
   {id:'fastP',name:'FAST PUNCH',price:15,desc:'PUNCH TWICE AS FAST'},
   {id:'fastK',name:'FAST KICK',price:15,desc:'KICK TWICE AS FAST'},
@@ -1634,15 +1647,16 @@ function grabTarget(mx){const h=hero;if(air(h))return null;let best=null,bd=99;
     if(dx>2&&dx<reach&&Math.abs(e.y-h.y)<6+(h.sc>1?2:0)&&dx<bd){bd=dx;best=e;}}return best;}
 function startClinch(e,mx){const h=hero;h.st='clinch';h.tm=0;h.face=mx;h.grabE=e;h.knees=0;h.grabHeldDir=mx;runDir=0;grabCount++;
   if(!e.boss)dropGangWeapon(e,-mx);
-  e.st='grabbed';e.grabT=e.boss?70:110;e.vx=0;e.vz=0;e.z=0;sfx.grab();pop(e.x,e.y-44*(e.sc||1),'GRAB!','#9cf');}
+  e.st='grabbed';e.grabT=e.boss?70:110;e.vx=0;e.vz=0;e.z=gnd(e.x,e.y);h.grabAge=0;h.lockN=0;sfx.grab();pop(e.x,e.y-44*(e.sc||1),'GRAB!','#9cf');}
 function releaseGrab(st){const e=hero.grabE;hero.grabE=null;if(e&&e.st==='grabbed'){e.st=st||'hurt';e.tm=10;e.vx=0;}}
 function grabHit(){const h=hero,e=h.grabE;if(!e)return;const last=h.knees>=3,dmg=last?10:6;
   if(h.char==='comet'&&!e.boss){h.grabE=null;e.st='idle';hurtEnemy(e,999,h.face,'finisher');hitstop=4;sfx.hit();shake=Math.max(shake,3);return;}
   if(last||e.hp-dmg<=0){h.grabE=null;e.st='idle';hurtEnemy(e,dmg,h.face,'dash');if(e.boss&&!e.dead&&e.st!=='down')knock(e,h.face,false);hitstop=4;sfx.hit();shake=Math.max(shake,3);return;}
   e.hp-=dmg;e.hitT=50;lastHit=e;lastHitT=e.boss?99999:200;spark(e.x-h.face*4,e.y,e.z+(last?30:16));hitstop=3;sfx.hit();
   e.grabT=Math.min(e.boss?70:110,e.grabT+20);}
-function throwBody(){const h=hero,e=h.grabE;if(!e)return;h.grabE=null;const d=h.face,comet=h.char==='comet',p=h.powerT||comet;
-  e.st='thrown';e.x=h.x+d*10;e.y=h.y;e.z=18;e.vx=d*(comet?12:p?6.8:4.2)*trainMul('throw');e.vz=comet?0.45:p?1.0:1.9;e.hitList=[];e.thrownPow=p;e.face=-d;e.noDizzy=true;
+function throwBody(){const h=hero,e=h.grabE;if(!e)return;h.grabE=null;h.grabAge=0;const d=h.face,comet=h.char==='comet',p=h.powerT||comet;
+  const g=gnd(h.x,h.y);
+  e.st='thrown';e.x=h.x+d*10;e.y=h.y;e.z=g+16;e.vx=d*(comet?12:p?6.8:4.2)*trainMul('throw');e.vz=comet?0.45:p?1.0:1.9;e.hitList=[];e.thrownPow=p;e.face=-d;e.noDizzy=true;e._rx=e.x;e._ry=e.y;
   if(p)sfx.power();else sfx.throw();pop(h.x,h.y-50,comet?'SUPER THROW!':p?'POWER THROW!':'HEAVE!',p?'#ffe040':'#ffffff');}
 // thrown enemy = projectile: swept ground-lane collision against every other enemy (same rule as object throws)
 function updThrown(e){const x0=e.x,d=Math.sign(e.vx)||1,nx=e.x+e.vx;moveBounded(e,nx,e.y);
@@ -1658,10 +1672,11 @@ function updThrown(e){const x0=e.x,d=Math.sign(e.vx)||1,nx=e.x+e.vx;moveBounded(
   if(e.z<=g){e.z=g;e.vz=0;if(onSeam(e.x,e.y))snapSafe(e);e.st='idle';sfx.thud();shake=Math.max(shake,e.boss?5:3);
     hurtEnemy(e,e.thrownPow?(e.boss?30:999):(e.boss?16:14),d,'land');}}
 function updGrabbed(e){const h=hero;
-  if(h.grabE!==e){e.st='hurt';e.tm=10;e.vx=0;return;}
-  if(h.st==='pbomb'||h.st==='ddt'){e.anim++;return;}
-  const sc=e.sc||1;e.x=h.x+h.face*(12+(sc-1)*8);e.y=h.y+0.2;e.z=0;e.face=-h.face;e.anim++;
-  if(h.st==='clinch'&&--e.grabT<=0){h.grabE=null;h.st='hurt';h.tm=12;h.vx=-h.face*1.6;h.inv=20;e.st='walk';e.cd=25;
+  const holding=h&&h.grabE===e&&(h.st==='clinch'||h.st==='knee'||h.st==='bthrow'||h.st==='pbomb'||h.st==='ddt');
+  if(!holding){e.st='idle';e.vx=0;e.z=gnd(e.x,e.y);if(h&&h.grabE===e)h.grabE=null;return;}
+  if(h.st==='pbomb'||h.st==='ddt'){e.anim++;e.z=Math.max(e.z||0,gnd(e.x,e.y));return;}
+  const sc=e.sc||1;e.x=h.x+h.face*(12+(sc-1)*8);e.y=h.y+0.2;e.z=gnd(e.x,e.y);e.face=-h.face;e.anim++;
+  if(h.st==='clinch'&&--e.grabT<=0){h.grabE=null;h.grabAge=0;h.st='hurt';h.tm=12;h.vx=-h.face*1.6;h.inv=20;e.st='walk';e.cd=25;e.z=gnd(e.x,e.y);
     pop(e.x,e.y-42*sc,'BREAK!','#ff8080');sfx.swing();}}
 function addRage(n){if(!hero||hero.raging)return;hero.rage=clamp((hero.rage||0)+n,0,100);}
 function finisher(e,dir,bossDmg,label){
@@ -1674,7 +1689,7 @@ function updWrassle(){const h=hero,e=h.grabE;h.tm++;
     if(h.st==='pbomb'){if(h.tm<h.act-6){e.x=h.x;e.y=h.y;e.z=36+Math.sin(h.tm/4)*2;}else{e.x=h.x+h.face*12;e.y=h.y;e.z=Math.max(0,36-(h.tm-(h.act-6))*8);}}
     else{e.x=h.x+h.face*8;e.y=h.y;e.z=Math.max(0,16-h.tm*0.6);e.face=-h.face;}}
   if(h.tm===h.act){if(e&&e.st==='grabbed'){h.grabE=null;finisher(e,h.face,h.st==='pbomb'?(h.powerT?70:55):(h.powerT?60:45),h.st==='pbomb'?'SLAM!':'SNAP!');
-    e.st='down';e.z=0;e.vx=h.face*1.2;}shake=Math.max(shake,10);sfx.thud();}
+    e.st='down';e.z=gnd(e.x,e.y);e.vx=h.face*1.2;}shake=Math.max(shake,10);sfx.thud();}
   if(h.tm>=h.dur)h.st='idle';}
 function updClinch(){const h=hero;
   if(h.st==='pbomb'||h.st==='ddt'){updWrassle();return;}
@@ -1736,8 +1751,11 @@ function updHero(){
   const h=hero;if(h.inv>0)h.inv--;h.anim++;if(h.shotCD>0)h.shotCD--;if(h.reloadT>0)h.reloadT--;if(h.stompCD>0)h.stompCD--;if(h.stompFX>0)h.stompFX--;
   if(buf.rage&&canRage()){buf.rage=0;startRage();return;}
   // double-tap left/right (keys or D-pad press edges) within ~250ms -> run until that direction is released
-  for(const [k,d] of [['left',-1],['right',1]])if(P[k]){if(frame-dblT[k]<=RUN_DBL&&!h.grabE)runDir=d;dblT[k]=frame;}
-  if(runDir&&!(runDir>0?I.right:I.left))runDir=0;
+  for(const [k,d] of [['left',-1],['right',1]])if(P[k]){const gap=frame-dblT[k];if(gap>0&&gap<=RUN_DBL&&!h.grabE)runDir=d;dblT[k]=frame;}
+  if(h.bounceDir){const neu=h.bounceDir>0,newHeld=neu?I.right:I.left,oldHeld=neu?I.left:I.right;
+    if(newHeld||!oldHeld){runDir=newHeld?h.bounceDir:0;h.bounceDir=0;h.ropeRun=0;}
+    else{runDir=h.bounceDir;h.face=h.bounceDir;h.ropeRun=Math.max(h.ropeRun||0,1);}}
+  else if(runDir&&!(runDir>0?I.right:I.left))runDir=0;
   if(h.st==='grabbed')return;
   if(h.st==='stunned'){h.z=gnd(h.x,h.y);if(--h.tm<=0){h.st='idle';h.inv=40;}clampH();return;}
   if(h.st==='fly'){updFly();return;}
@@ -1794,7 +1812,7 @@ function updHero(){
     const dir=h.ropeRun>0?(h.face||runDir||1):(runDir||h.face||1);
     h.vx=dir*(h.char==='comet'?(h.runSpd||13)*0.85:3.4)*trainMul('speed');h.face=dir;h.dashHits=[];h.dashBoost=h.ropeBoost>0?1.4:1;if(h.ropeBoost>0)h.ropeBoost=0;
     if(h.dashK){h.vz=1.8;h.z=gnd(h.x,h.y)+0.25;}sfx.swing();return;}
-  if(h.ropeRun>0){h.ropeRun--;runDir=h.face||runDir||1;
+  if(h.ropeRun>0||h.bounceDir){if(!h.bounceDir)h.ropeRun--;runDir=h.face||h.bounceDir||runDir||1;h.face=runDir;
     const sp=(h.runSpd||2.6)*trainMul('speed'),my=(I.down?1:0)-(I.up?1:0);
     const nx=h.x+h.face*sp,ny=h.y+(h.ropeVY||my*0.7);
     const side=ropeSideAt(h,nx,ny);
@@ -1854,6 +1872,7 @@ function hurtEnemy(e,dmg,dir,kind){
     if(dmg>=999)dmg=kind==='finisher'?60:28;
     if(e.guardT>0&&kind!=='finisher')dmg=Math.max(1,Math.round(dmg*0.35));
   }
+  if(e.st==='grabbed'&&hero&&hero.grabE===e){hero.grabE=null;hero.grabAge=0;if(hero.st==='clinch'||hero.st==='knee'||hero.st==='bthrow')hero.st='idle';}
   if(kind!=='enemy')addRage(Math.min(14,3+Math.min(dmg,40)*0.3));
   if(e.boss){
     if(e.st==='grab')return;
@@ -2319,7 +2338,7 @@ function update(){
   if(hero&&hero.hp>0&&enemies.length&&enemies.every(e=>e.dead&&e.z<=gnd(e.x,e.y)+0.4)){koHold++;if(koHold===1){banner='KO!';banner2='YOU WIN';bannerT=70;}
     if(koHold>40){state='result';resultKind='win';overDelay=0;bannerT=0;try{sfx.win();}catch(err){}}}
   else if(hero&&hero.hp>0)koHold=0;
-  resolveBody(hero);enemies.forEach(resolveBody);rescue(hero);enemies.forEach(rescue);clampPlay(hero);enemies.forEach(clampPlay);
+  resolveBody(hero);enemies.forEach(resolveBody);rescue(hero);enemies.forEach(rescue);settleGrab();clampPlay(hero);enemies.forEach(clampPlay);
   if(hero.st==='down'&&hero.hp<=0&&hero.z<=gnd(hero.x,hero.y)+0.35&&--overTimer<=0){
     state='result';resultKind='lose';overDelay=0;overSel=0;bannerT=0;sfx.over();}
   let tx=hero.x;const bz=enemies.find(e=>e.boss&&!e.dead&&e.st!=='enter');if(bz&&Math.abs(bz.x-hero.x)<VW-50)tx=(hero.x+bz.x)/2;
@@ -2863,6 +2882,7 @@ window.__cb={get state(){return state},newGame,openShop,openSelect,confirmSelect
 
 window.__rb={
   get state(){return state},get hero(){return hero},get enemies(){return enemies},get result(){return resultKind},
+  get runDir(){return runDir},
   objs(){return objs;},seam:onSeam,safe:safeSpot,
   ring:RING,gnd,zoneOf,card:()=>cardI,
   start(){selChar=selChar||'hero';newGame();},
