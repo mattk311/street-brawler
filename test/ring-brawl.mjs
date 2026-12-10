@@ -73,13 +73,15 @@ test('ring brawl is the brawler engine in one ring', async (page) => {
       help: html.includes('KICK STOMPS A DOWNED FOE') && html.includes('PUNCH LIFTS A CHAIR OR BAT'),
       sledge: /sledge/i.test(html),
       bat: html.includes("name:'BAT'") && html.includes("type:'bat'"),
+      modes: html.includes("['SURVIVAL'") && html.includes("['NORMAL'"),
       cache: /const CACHE = '([^']+)'/.exec(sw)?.[1] || ''
     };
   }, page.url().replace(/\/wrestling\/index\.html.*$/, ''));
   check('the page is titled Ring Brawl', info.title, info);
   check('saves use rb2_ and do not use cb2_', info.rb2 && info.cb2 === false, info);
   check('the old pin-and-finisher game is gone', info.oldPin === false, info);
-  check('wrestling cache is ring-brawl-v8', info.cache === 'ring-brawl-v8', info.cache);
+  check('wrestling cache is ring-brawl-v9', info.cache === 'ring-brawl-v9', info.cache);
+  check('the title offers survival and normal', info.modes, info);
   check('the sledgehammer is gone and the bat is named', !info.sledge && info.bat, info);
   check('help mentions stomps and chairs', info.help === true, info);
 });
@@ -436,6 +438,78 @@ test('a touch double-tap runs and bounces off both ropes', async (page) => {
   check('a touch re-press without letting go starts a run', out.every(r => r.started), out);
   check('running into either rope bounces at every depth', out.every(r => r.saw && r.turned && r.inside), out);
   check('after the bounce they keep the new direction while the old one is held', out.every(r => r.kept), out);
+});
+
+test('normal mode climbs a ladder, awards titles, and drops three fights on a loss', async (page) => {
+  const out = await page.evaluate(() => {
+    const rb = window.__rb;
+    rb.start();
+    window.__paused = true;
+    const survival = { mode: rb.mode, name: rb.enemies[0].T.name, card: rb.card() };
+    rb.normal(2);
+    const titleFight = { name: rb.enemies[0].T.name, banner: true, mode: rb.mode, card: rb.card() };
+    const foe = rb.enemies[0];
+    foe.hp = 0; foe.dead = true; foe.st = 'down'; foe.tm = 90; foe.z = rb.gnd(foe.x, foe.y); foe.vz = 0;
+    rb.step(50);
+    const wonBelt = { state: rb.state, title: rb.titleName, rank: rb.titleRank };
+    rb.step(22);
+    rb.press('punch');
+    rb.step(3);
+    const next = { card: rb.card(), name: rb.enemies[0] && rb.enemies[0].T.name, title: rb.titleName };
+    rb.normal(7);
+    const pete = rb.enemies[0];
+    pete.hp = 0; pete.dead = true; pete.st = 'down'; pete.tm = 90; pete.z = rb.gnd(pete.x, pete.y); pete.vz = 0;
+    rb.step(50);
+    const mainEvent = { title: rb.titleName, rank: rb.titleRank, card: rb.card() };
+    rb.step(22);
+    rb.press('punch');
+    rb.step(3);
+    const after = rb.card();
+    rb.hero.hp = 0; rb.hero.st = 'down'; rb.hero.z = rb.gnd(rb.hero.x, rb.hero.y); rb.hero.vz = 0;
+    rb.step(3);
+    const lost = { state: rb.state, card: rb.card(), title: rb.titleName, rank: rb.titleRank };
+    rb.step(22);
+    rb.press('punch');
+    rb.step(3);
+    const resumed = { card: rb.card(), name: rb.enemies[0] && rb.enemies[0].T.name, boss: !!(rb.enemies[0] && rb.enemies[0].boss) };
+    rb.normal(0);
+    rb.hero.hp = 0; rb.hero.st = 'down'; rb.hero.z = 0; rb.hero.vz = 0;
+    rb.step(3);
+    const floor = { card: rb.card() };
+    rb.normal(3);
+    const ring = rb.ring;
+    const mid = (ring.IT + ring.IB) / 2;
+    rb.hero.x = (ring.IL + ring.IR) / 2; rb.hero.y = mid; rb.hero.z = ring.H; rb.hero.st = 'idle'; rb.hero._rx = rb.hero.x; rb.hero._ry = rb.hero.y;
+    let bossIn = false;
+    const boss = rb.enemies[0];
+    for (let i = 0; i < 220 && !bossIn; i++) {
+      rb.step(1);
+      if (rb.zoneOf(boss.x, boss.y) === 'in') bossIn = true;
+    }
+    rb.step(40);
+    const stuck = rb.seam(boss.x, boss.y) || rb.zoneOf(boss.x, boss.y) !== 'in';
+    rb.normal(9);
+    const titan = rb.enemies[0];
+    rb.hero.x = (ring.IL + ring.IR) / 2 - 20; rb.hero.y = mid; rb.hero.z = ring.H; rb.hero._rx = rb.hero.x; rb.hero._ry = rb.hero.y;
+    let titanIn = false;
+    for (let i = 0; i < 240 && !titanIn; i++) {
+      rb.step(1);
+      if (rb.zoneOf(titan.x, titan.y) === 'in') titanIn = true;
+    }
+    titan.hp = 0; titan.dead = true; titan.st = 'down'; titan.tm = 90; titan.z = rb.gnd(titan.x, titan.y); titan.vz = 0;
+    rb.step(50);
+    return { survival, titleFight, wonBelt, next, mainEvent, after, lost, resumed, floor, bossIn, stuck, titanIn, champ: rb.state, crown: rb.titleName, bossName: boss.T.name, titanName: titan.T.name };
+  });
+  check('survival is still the punk match loop', out.survival.mode === 'survival' && out.survival.name === 'STREET PUNK' && out.survival.card === 0, out.survival);
+  check('fight 3 is a title match against the bruiser', out.titleFight.mode === 'normal' && out.titleFight.card === 2 && out.titleFight.name === 'BRUISER', out.titleFight);
+  check('winning that match awards the Alley Belt', out.wonBelt.state === 'result' && out.wonBelt.title === 'ALLEY BELT' && out.wonBelt.rank === 1, out.wonBelt);
+  check('the next opponent keeps the belt', out.next.card === 3 && out.next.name === 'NUNCHUCK NICK' && out.next.title === 'ALLEY BELT', out.next);
+  check('beating Pistol Pete awards the Main Event Belt', out.mainEvent.title === 'MAIN EVENT BELT' && out.mainEvent.rank === 3, out.mainEvent);
+  check('a loss drops three fights and takes the belt', out.after === 8 && out.lost.state === 'result' && out.lost.card === 5 && out.lost.rank === 0 && out.lost.title === '', out.lost);
+  check('continue starts the dropped opponent', out.resumed.card === 5 && out.resumed.name === 'DYNAMITE DAN', out.resumed);
+  check('a loss on fight 2 does not go before the first opponent', out.floor.card === 0, out.floor);
+  check('a boss walks into the ring without sticking on the ropes', out.bossName === 'NUNCHUCK NICK' && out.bossIn && out.stuck === false, out);
+  check('titan can enter the ring and winning him crowns the champion', out.titanName === 'THE TITAN' && out.titanIn && out.champ === 'champ' && out.crown === 'TITAN CROWN', out);
 });
 
 async function main() {
