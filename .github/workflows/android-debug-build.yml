@@ -1,0 +1,39 @@
+# Builds a debug APK of the Android app in android/ on every push that changes it.
+# Debug builds use Google's test AdMob app ID, so this needs no secrets and signs nothing for release.
+name: Android debug build
+
+on:
+  push:
+    branches: [admob-ads]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-debug-build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  assemble-debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build the debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: street-brawler-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
