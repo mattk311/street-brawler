@@ -8,7 +8,14 @@
 <meta name="theme-color" content="#000000">
 <title>Ring Brawl</title>
 <script>
-/* Google H5 Games Ads (Ad Placement API). Test mode only with ?adtest=1. */
+/* Google H5 Games Ads (Ad Placement API). Test mode only with ?adtest=1.
+   In a browser the ads come from AdSense. Inside the Android app (android/ folder), whose
+   WebView is registered with the Google Mobile Ads SDK, the same adBreak() calls are served
+   by AdMob from the ad units below. Leave a slot empty to keep AdSense only for that format. */
+const ADMOB_SLOTS={
+  interstitial:'', // AdMob interstitial ad unit ID, e.g. ca-app-pub-1234567890123456/1234567890
+  rewarded:''      // AdMob rewarded ad unit ID,     e.g. ca-app-pub-1234567890123456/0987654321
+};
 window.adsbygoogle=window.adsbygoogle||[];
 window.adBreak=window.adConfig=function(o){window.adsbygoogle.push(o);};
 (function(){
@@ -16,7 +23,10 @@ window.adBreak=window.adConfig=function(o){window.adsbygoogle.push(o);};
   const s=document.createElement('script');
   s.async=true;s.crossOrigin='anonymous';
   s.src='https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2660467078967874';
-  s.setAttribute('data-ad-client','ca-pub-2660467078967874');
+  s.setAttribute('data-ad-client','ca-pub-2660467078967874'); // Google requires this even when AdMob serves the ads
+  const unit=/^ca-app-pub-\d+\/\d+$/;
+  if(unit.test(ADMOB_SLOTS.interstitial))s.setAttribute('data-admob-interstitial-slot',ADMOB_SLOTS.interstitial);
+  if(unit.test(ADMOB_SLOTS.rewarded))s.setAttribute('data-admob-rewarded-slot',ADMOB_SLOTS.rewarded);
   if(new URLSearchParams(location.search).has('adtest'))s.setAttribute('data-adbreak-test','on');
   document.head.appendChild(s);
 })();

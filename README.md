@@ -31,3 +31,5 @@ v13: Cal Comet's cape no longer covers his legs, so both legs show in every pose
 v14: Everyone starts slower and hits softer. Coins buy punch, kick, jump, aim, throw, and speed, a level at a time, from the main menu or the game over screen, and the purse still buys Nina, Lila, Moose, and Duke. Those four hit harder than the starters and each has a showy move plus a rage attack. Later bosses have more health. Cal Comet is redrawn as a broad-shouldered hero with a flowing red cape and two legs. Once each map visit, a gang member midway through the fight drops a glowing energy drink that heals about 40% of your life.
 
 v15: Survival mode, on-device leaderboards and a share button, rewarded-ad offers, a short extra gang before each boss, halfway checkpoints, badges, Hard and New Game+ after the Titan, and a winter street you can play from the menu. Map 1 stays the quick easy start and shows the shop fighters when you clear it.
+
+Android app with AdMob: see [android/README.md](android/README.md). The game's ad calls are served by AdMob inside the Android app once the AdMob ad unit IDs are set in `ADMOB_SLOTS` at the top of `index.html`; browsers keep AdSense.
