@@ -1,0 +1,40 @@
+name: Automated tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install test dependencies
+        run: npm ci
+
+      - name: Find Chrome
+        run: |
+          if [ -x /usr/bin/google-chrome ]; then
+            CHROME=/usr/bin/google-chrome
+          elif [ -x /usr/bin/google-chrome-stable ]; then
+            CHROME=/usr/bin/google-chrome-stable
+          else
+            echo "Chrome is not preinstalled on this runner" >&2
+            exit 1
+          fi
+          echo "CHROME_PATH=$CHROME" >> "$GITHUB_ENV"
+          "$CHROME" --version
+
+      - name: Run the full game test suite
+        run: npm test
