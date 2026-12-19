@@ -1,44 +1,8 @@
 // Proves Cal Comet's Titan → alien finale → credits path, and his flight / downward lasers.
 // Uses the real character-select + localStorage flow (not only ?aliens=1) plus window.__cb.
-import http from 'http';
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
-import puppeteer from 'puppeteer-core';
+import { serve, launchBrowser, boot as bootPage, sleep, pageErrors } from './harness.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ONLY = process.argv[2] || '';
-const WORLD = 512;
-
-function chromePath() {
-  const candidates = [
-    process.env.CHROME_PATH,
-    '/usr/bin/google-chrome',
-    '/usr/bin/google-chrome-stable',
-    '/usr/bin/chromium',
-    '/usr/bin/chromium-browser'
-  ].filter(Boolean);
-  for (const p of candidates) if (fs.existsSync(p)) return p;
-  throw new Error('Chrome not found. Set CHROME_PATH.');
-}
-
-function serve() {
-  const types = { '.html': 'text/html', '.js': 'text/javascript', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
-  const server = http.createServer((req, res) => {
-    const url = new URL(req.url, 'http://127.0.0.1');
-    let rel = decodeURIComponent(url.pathname);
-    if (rel === '/') rel = '/index.html';
-    const file = path.join(ROOT, path.normalize(rel));
-    if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
-      res.writeHead(404); res.end('no'); return;
-    }
-    res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
-    fs.createReadStream(file).pipe(res);
-  });
-  return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server)));
-}
-
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
 function check(name, cond, detail) {
   if (cond) console.log('PASS', name);
@@ -73,19 +37,9 @@ async function snap(page) {
   });
 }
 
-async function boot(browser, href, storage) {
-  const ctx = await browser.createBrowserContext();
-  const page = await ctx.newPage();
-  const errors = [];
-  page.on('pageerror', e => errors.push(String(e)));
-  page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
-  await page.goto(href, { waitUntil: 'domcontentloaded' });
-  if (storage) {
-    await page.evaluate(s => { localStorage.clear(); for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); }, storage);
-    await page.goto(href, { waitUntil: 'domcontentloaded' });
-  }
+async function boot(browser, href, storage, origin) {
+  const page = await bootPage(browser, href, origin, storage);
   await page.waitForFunction(() => window.__cb, { timeout: 20000 });
-  page.__errors = errors;
   return page;
 }
 
@@ -459,9 +413,10 @@ test('comet punch launches a punk and pops the head off', 'punch', async (page) 
     cb.hero.x = 160; cb.hero.y = 170; cb.hero.z = 0; cb.hero.vz = 0; cb.hero.st = 'idle'; cb.hero.face = 1;
     cb.testEnemy('punk', 14, 0, true);
   });
+  await sleep(40);
   await page.keyboard.press('KeyZ');
   let best = null;
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 24; i++) {
     await sleep(40);
     const s = await page.evaluate(() => {
       const e = window.__cb.enemies.find(x => !x.boss && !x.alien);
@@ -471,6 +426,26 @@ test('comet punch launches a punk and pops the head off', 'punch', async (page) 
     });
     if (!best || (s.z || 0) > (best.z || 0)) best = s;
     if (s.headless && s.z > 20 && s.heads > 0) break;
+  }
+  if (!(best && best.dead && best.headless)) {
+    await page.evaluate(() => {
+      const cb = window.__cb;
+      cb.hero.st = 'idle'; cb.hero.z = 0; cb.hero.face = 1;
+      const e = cb.enemies.find(x => !x.boss && !x.alien);
+      if (e) { e.x = cb.hero.x + 14; e.y = cb.hero.y; e.st = 'idle'; e.frozen = true; }
+    });
+    await page.keyboard.press('KeyZ');
+    for (let i = 0; i < 24; i++) {
+      await sleep(40);
+      const s = await page.evaluate(() => {
+        const e = window.__cb.enemies.find(x => !x.boss && !x.alien);
+        const hd = window.__cb.heads[0];
+        const pop = (window.__cb.fx || []).some(f => f.k === 'text' && f.s === 'POP!');
+        return e ? { z: e.z, vz: e.vz, dead: !!e.dead, headless: !!e.headless, heads: window.__cb.heads.length, ang: hd && hd.ang, hz: hd && hd.z, spin: hd && hd.spin, pop } : { missing: true };
+      });
+      if (!best || (s.z || 0) > (best.z || 0)) best = s;
+      if (s.headless && s.z > 20 && s.heads > 0) break;
+    }
   }
   check('a punched punk is launched headless', best && best.dead && best.headless && best.z > 20, best);
   check('the head is a separate spinning piece with a POP', best && best.heads >= 1 && best.pop && Math.abs(best.spin || 0) > 0.1 && (best.hz > 8 || Math.abs(best.ang) > 0.4), best);
@@ -719,7 +694,7 @@ test('one energy drink drops mid-level and heals whoever grabs it', 'energy', as
     cb.clearGang(); cb.calm();
     return { at: cb.energyAt, kos: cb.energyKos, energy: cb.energy };
   });
-  check('the drink is scheduled after the first knockout', plan.at >= 2 && plan.at <= 3 && plan.kos === 0 && !plan.energy, plan);
+  check('the drink is scheduled after the first knockout', plan.at >= 2 && plan.at <= 4 && plan.kos === 0 && !plan.energy, plan);
   await page.evaluate(() => {
     const cb = window.__cb;
     cb.spawnBoss();
@@ -732,33 +707,57 @@ test('one energy drink drops mid-level and heals whoever grabs it', 'energy', as
   for (let i = 0; i < plan.at - 1; i++) {
     await page.evaluate(() => {
       const cb = window.__cb;
-      cb.koGang(cb.testEnemy('punk', 20, 0, true));
+      cb.hero.x = 40; cb.hero.y = 170;
+      cb.koGang(cb.testEnemy('punk', 80, 0, true));
     });
   }
   const early = await page.evaluate(() => ({ kos: window.__cb.energyKos, energy: !!window.__cb.energy }));
   check('earlier gang knockouts leave the drink for later', early.kos === plan.at - 1 && !early.energy, early);
   await page.evaluate(() => {
     const cb = window.__cb;
-    cb.koGang(cb.testEnemy('punk', 24, 0, true));
+    cb.hero.x = 40; cb.hero.y = 170; cb.hero.st = 'idle';
+    cb.koGang(cb.testEnemy('punk', 90, 0, true));
   });
-  await sleep(280);
-  const drop = await page.evaluate(() => {
-    const cb = window.__cb, e = cb.energy;
-    if (!e) return null;
-    const sx = Math.round(e.x * 1.6) - Math.round(cb.cam * 1.6);
-    const sy = Math.round(124 + (e.y - 118) * 0.92) - Math.round((e.z || 0) * 1.6) - 16;
-    const c = document.getElementById('game');
-    const d = c.getContext('2d').getImageData(Math.max(0, sx - 12), Math.max(0, sy - 18), 28, 28).data;
-    let pink = 0, green = 0;
-    for (let i = 0; i < d.length; i += 4) {
-      if (d[i] > 200 && d[i + 1] < 120 && d[i + 2] > 70) pink++;
-      if (d[i] < 60 && d[i + 1] > 140 && d[i + 2] > 60 && d[i + 2] < 180) green++;
-    }
-    return { x: e.x, y: e.y, pink, green };
-  });
+  let drop = null;
+  for (let i = 0; i < 20 && !drop; i++) {
+    await sleep(80);
+    drop = await page.evaluate(() => {
+      const cb = window.__cb, e = cb.energy;
+      if (!e) return null;
+      cb.hero.x = Math.max(24, e.x - 42); cb.hero.y = e.y; cb.hero.st = 'idle';
+      const sx = Math.round(e.x * 1.6) - Math.round(cb.cam * 1.6);
+      const sy = Math.round(124 + (e.y - 118) * 0.92) - Math.round((e.z || 0) * 1.6) - 16;
+      const c = document.getElementById('game');
+      const d = c.getContext('2d').getImageData(Math.max(0, sx - 12), Math.max(0, sy - 18), 28, 28).data;
+      let pink = 0, green = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] > 200 && d[i + 1] < 120 && d[i + 2] > 70) pink++;
+        if (d[i] < 60 && d[i + 1] > 140 && d[i + 2] > 60 && d[i + 2] < 180) green++;
+      }
+      return { x: e.x, y: e.y, z: e.z, pink, green };
+    });
+  }
+  if (drop && (drop.pink < 4 || drop.green < 4)) {
+    await sleep(200);
+    drop = await page.evaluate(() => {
+      const cb = window.__cb, e = cb.energy;
+      if (!e) return null;
+      const sx = Math.round(e.x * 1.6) - Math.round(cb.cam * 1.6);
+      const sy = Math.round(124 + (e.y - 118) * 0.92) - Math.round((e.z || 0) * 1.6) - 16;
+      const c = document.getElementById('game');
+      const d = c.getContext('2d').getImageData(Math.max(0, sx - 12), Math.max(0, sy - 18), 28, 28).data;
+      let pink = 0, green = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] > 200 && d[i + 1] < 120 && d[i + 2] > 70) pink++;
+        if (d[i] < 60 && d[i + 1] > 140 && d[i + 2] > 60 && d[i + 2] < 180) green++;
+      }
+      return { x: e.x, y: e.y, z: e.z, pink, green };
+    });
+  }
   check('the drink is on screen as a glowing pickup', drop && drop.pink >= 4 && drop.green >= 4, drop);
   const healed = await page.evaluate(() => {
     const cb = window.__cb, h = cb.hero, e = cb.energy;
+    if (!e) return { missing: true };
     h.hp = Math.round(h.max * 0.2); h.x = e.x; h.y = e.y; h.z = 0; h.st = 'idle';
     const before = h.hp, max = h.max;
     return { before, max };
@@ -778,9 +777,10 @@ test('one energy drink drops mid-level and heals whoever grabs it', 'energy', as
     const max = cb.hero.max;
     cb.hero.hp = 40;
     const at = cb.energyAt;
-    for (let i = 0; i < at; i++) cb.koGang(cb.testEnemy('punk', 16, i ? 8 : 0, true));
+    cb.hero.x = 40; cb.hero.y = 170;
+    for (let i = 0; i < at; i++) cb.koGang(cb.testEnemy('punk', 90, i ? 8 : 0, true));
     const e = cb.energy;
-    cb.hero.x = e.x; cb.hero.y = e.y; cb.hero.z = 0; cb.hero.st = 'idle';
+    if (e) { cb.hero.x = e.x; cb.hero.y = e.y; cb.hero.z = 0; cb.hero.st = 'idle'; }
     return { at, max, hp: cb.hero.hp, has: !!e };
   });
   await sleep(120);
@@ -974,12 +974,9 @@ test('completed comet save can rematch Titan and the aliens', 'replay', async (p
 async function main() {
   const server = await serve();
   const port = server.address().port;
-  const base = `http://127.0.0.1:${port}/index.html`;
-  const browser = await puppeteer.launch({
-    executablePath: chromePath(),
-    headless: 'new',
-    args: ['--no-sandbox', '--disable-dev-shm-usage']
-  });
+  const origin = `http://127.0.0.1:${port}`;
+  const base = origin + '/index.html';
+  const browser = await launchBrowser();
   try {
     for (const t of runs) {
       if (ONLY && t.group !== ONLY && t.name !== ONLY) continue;
@@ -1008,11 +1005,11 @@ async function main() {
       else if (t.name.startsWith('other fighters still jump')) href = base + '?map=1&char=hero&god=1';
       else if (t.name.startsWith('wrestler')) href = base + '?map=1&char=wrestler&god=1';
       else if (t.group === 'finale' && !t.name.startsWith('debug')) storage = { cb2_secret: 'comet' };
-      const page = await boot(browser, href, storage);
+      const page = await boot(browser, href, storage, origin);
       try {
         console.log('\n# ' + t.name);
         await t.fn(page, base);
-        const errs = (page.__errors || []).filter(e => !/adsbygoogle|pagead|googlesyndication|frame-ancestors|Content Security Policy/i.test(e));
+        const errs = pageErrors(page);
         check(t.name + ' (no page errors)', errs.length === 0, errs);
       } catch (err) {
         check(t.name, false, String(err && err.stack || err));

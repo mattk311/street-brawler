@@ -1,5 +1,6 @@
 # Builds a debug APK of the Android app in android/ on every push that changes it.
 # Debug builds use Google's test AdMob app ID, so this needs no secrets and signs nothing for release.
+# The APK job waits for the same automated game tests that run on every other build.
 name: Android debug build
 
 on:
@@ -8,12 +9,47 @@ on:
     paths:
       - 'android/**'
       - '.github/workflows/android-debug-build.yml'
+      - 'index.html'
+      - 'wrestling/**'
+      - 'test/**'
+      - 'package.json'
+      - 'package-lock.json'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install test dependencies
+        run: npm ci
+
+      - name: Find Chrome
+        run: |
+          if [ -x /usr/bin/google-chrome ]; then
+            echo "CHROME_PATH=/usr/bin/google-chrome" >> "$GITHUB_ENV"
+          elif [ -x /usr/bin/google-chrome-stable ]; then
+            echo "CHROME_PATH=/usr/bin/google-chrome-stable" >> "$GITHUB_ENV"
+          else
+            echo "Chrome is not preinstalled on this runner" >&2
+            exit 1
+          fi
+
+      - name: Run the full game test suite
+        run: npm test
+
   assemble-debug:
+    needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:

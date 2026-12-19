@@ -1,46 +1,15 @@
 // Ring Brawl is the Street Brawler engine in one raised ring. The root game must stay unchanged.
-import http from 'http';
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
-import puppeteer from 'puppeteer-core';
+import { serve, launchBrowser, boot as bootPage, pageErrors } from './harness.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ONLY = process.argv[2] || '';
-
-function chromePath() {
-  for (const p of [process.env.CHROME_PATH, '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium'].filter(Boolean)) {
-    if (fs.existsSync(p)) return p;
-  }
-  throw new Error('Chrome not found');
-}
-function serve() {
-  const types = { '.html': 'text/html', '.js': 'text/javascript', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
-  const server = http.createServer((req, res) => {
-    const url = new URL(req.url, 'http://127.0.0.1');
-    let rel = decodeURIComponent(url.pathname);
-    if (rel.endsWith('/')) rel += 'index.html';
-    const file = path.join(ROOT, path.normalize(rel));
-    if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end('no'); return; }
-    res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
-    fs.createReadStream(file).pipe(res);
-  });
-  return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server)));
-}
 let failed = 0;
 function check(name, cond, detail) {
   if (cond) console.log('PASS', name);
   else { failed++; console.error('FAIL', name, detail == null ? '' : (typeof detail === 'string' ? detail : JSON.stringify(detail))); }
 }
-async function boot(browser, href) {
-  const ctx = await browser.createBrowserContext();
-  const page = await ctx.newPage();
-  const errors = [];
-  page.on('pageerror', e => errors.push(String(e)));
-  page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
-  await page.goto(href, { waitUntil: 'domcontentloaded' });
+async function boot(browser, href, origin) {
+  const page = await bootPage(browser, href, origin);
   await page.waitForFunction(() => window.__rb, { timeout: 20000 });
-  page.__errors = errors;
   return page;
 }
 
@@ -512,20 +481,188 @@ test('normal mode climbs a ladder, awards titles, and drops three fights on a lo
   check('titan can enter the ring and winning him crowns the champion', out.titanName === 'THE TITAN' && out.titanIn && out.champ === 'champ' && out.crown === 'TITAN CROWN', out);
 });
 
+test('title menu chooses survival or normal, then a fighter', async (page) => {
+  const title = await page.evaluate(() => window.__rb.state);
+  check('ring brawl boots on the title screen', title === 'title', title);
+  await page.keyboard.press('KeyZ');
+  await page.waitForFunction(() => window.__rb.state === 'select', { timeout: 8000 });
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('KeyZ');
+  await page.waitForFunction(() => window.__rb.state === 'play', { timeout: 8000 });
+  const surv = await page.evaluate(() => ({
+    state: window.__rb.state,
+    mode: window.__rb.mode,
+    char: window.__rb.hero && window.__rb.hero.char,
+    foe: window.__rb.enemies[0] && window.__rb.enemies[0].T.name,
+    card: window.__rb.card()
+  }));
+  check('survival starts with Big Tony against the street punk', surv.state === 'play' && surv.mode === 'survival' && surv.char === 'wrestler' && surv.foe === 'STREET PUNK' && surv.card === 0, surv);
+
+  await page.evaluate(() => localStorage.clear());
+  await page.goto(page.url().split('?')[0], { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__rb);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('KeyZ');
+  await page.waitForFunction(() => window.__rb.state === 'select', { timeout: 8000 });
+  await page.keyboard.press('KeyZ');
+  await page.waitForFunction(() => window.__rb.state === 'play', { timeout: 8000 });
+  const normal = await page.evaluate(() => ({
+    mode: window.__rb.mode,
+    card: window.__rb.card(),
+    foe: window.__rb.enemies[0] && window.__rb.enemies[0].T.name,
+    char: window.__rb.hero && window.__rb.hero.char
+  }));
+  check('normal mode starts fight 1 of the ladder', normal.mode === 'normal' && normal.card === 0 && normal.foe === 'STREET PUNK' && normal.char === 'hero', normal);
+});
+
+test('keyboard grab, throw, and a baseball bat all work', async (page) => {
+  const grab = await page.evaluate(() => {
+    const rb = window.__rb;
+    rb.start();
+    window.__paused = true;
+    const ring = rb.ring;
+    const mid = (ring.IT + ring.IB) / 2;
+    const foe = rb.enemies[0];
+    foe.frozen = true; foe.hp = 80; foe.st = 'idle'; foe.x = (ring.IL + ring.IR) / 2 + 10; foe.y = mid; foe.z = ring.H; foe._rx = foe.x; foe._ry = foe.y;
+    rb.hero.x = foe.x - 12; rb.hero.y = mid; rb.hero.z = ring.H; rb.hero.st = 'idle'; rb.hero.face = 1; rb.hero._rx = rb.hero.x; rb.hero._ry = rb.hero.y;
+    rb.hold('right', true);
+    rb.press('right');
+    rb.step(16);
+    rb.hold('right', false);
+    const grabbed = rb.hero.st === 'clinch' && foe.st === 'grabbed';
+    rb.press('kick');
+    rb.step(16);
+    return { grabbed, hero: rb.hero.st, foe: foe.st, thrown: foe.st === 'thrown' || foe.st === 'down' || foe.st === 'hurt' || foe.st === 'idle' };
+  });
+  check('keyboard walk grabs and kick throws', grab.grabbed && grab.thrown && grab.hero !== 'clinch', grab);
+
+  const bat = await page.evaluate(() => {
+    const rb = window.__rb;
+    rb.start();
+    window.__paused = true;
+    const foe = rb.enemies[0];
+    foe.frozen = true; foe.x = 100; foe.y = 170; foe.z = 0; foe.st = 'idle'; foe.hp = 80; foe.dead = false; foe._rx = foe.x; foe._ry = foe.y;
+    const b = rb.objs().find(o => o.type === 'bat');
+    rb.hero.x = b.x; rb.hero.y = b.y; rb.hero.z = 0; rb.hero.st = 'idle'; rb.hero.hold = null; rb.hero._rx = b.x; rb.hero._ry = b.y;
+    rb.press('punch');
+    rb.step(4);
+    const held = rb.hero.hold && rb.hero.hold.type;
+    rb.hero.x = foe.x - 16; rb.hero.y = foe.y; rb.hero.face = 1; rb.hero._rx = rb.hero.x; rb.hero._ry = rb.hero.y;
+    const before = foe.hp;
+    rb.press('punch');
+    rb.step(18);
+    return { held, before, hp: foe.hp, st: foe.st };
+  });
+  check('punch lifts a bat and the swing hurts', bat.held === 'bat' && bat.hp < bat.before, bat);
+});
+
+test('the normal ladder lists ten fights and all four titles', async (page) => {
+  const out = await page.evaluate(() => {
+    const rb = window.__rb;
+    rb.start();
+    window.__paused = true;
+    const names = [];
+    const titles = [];
+    for (let i = 0; i < 10; i++) {
+      rb.normal(i);
+      const foe = rb.enemies[0];
+      names.push(foe && foe.T && foe.T.name);
+      foe.hp = 0; foe.dead = true; foe.st = 'down'; foe.tm = 90; foe.z = rb.gnd(foe.x, foe.y); foe.vz = 0;
+      rb.step(50);
+      titles.push({ i, state: rb.state, title: rb.titleName, rank: rb.titleRank, card: rb.card() });
+      if (rb.state === 'result') { rb.step(22); rb.press('punch'); rb.step(3); }
+    }
+    return { names, titles };
+  });
+  const want = ['STREET PUNK', 'FRAT BOY', 'BRUISER', 'NUNCHUCK NICK', 'SWITCHBLADE SAL', 'DYNAMITE DAN', 'BOOM BOOM BRUNO', 'PISTOL PETE', 'BUCKSHOT BUBBA', 'THE TITAN'];
+  check('normal mode is a 10-fight ladder through every boss', out.names.join('|') === want.join('|'), out.names);
+  check('fight 3 awards the Alley Belt', out.titles[2].title === 'ALLEY BELT' && out.titles[2].rank === 1, out.titles[2]);
+  check('fight 6 awards the Rumble Belt', out.titles[5].title === 'RUMBLE BELT' && out.titles[5].rank === 2, out.titles[5]);
+  check('fight 8 awards the Main Event Belt', out.titles[7].title === 'MAIN EVENT BELT' && out.titles[7].rank === 3, out.titles[7]);
+  check('fight 10 awards the Titan Crown and the champion screen', out.titles[9].title === 'TITAN CROWN' && out.titles[9].rank === 4 && out.titles[9].state === 'champ', out.titles[9]);
+});
+
+test('losing a title drops three fights and the loss screen says so', async (page) => {
+  const out = await page.evaluate(() => {
+    const rb = window.__rb;
+    rb.start();
+    window.__paused = true;
+    rb.normal(2);
+    const foe = rb.enemies[0];
+    foe.hp = 0; foe.dead = true; foe.st = 'down'; foe.tm = 90; foe.z = rb.gnd(foe.x, foe.y); foe.vz = 0;
+    rb.step(50);
+    const held = { title: rb.titleName, rank: rb.titleRank, state: rb.state };
+    rb.step(22);
+    rb.press('punch');
+    rb.step(3);
+    rb.hero.hp = 0; rb.hero.st = 'down'; rb.hero.z = rb.gnd(rb.hero.x, rb.hero.y); rb.hero.vz = 0;
+    rb.step(8);
+    const canvas = document.getElementById('game');
+    const d = canvas.getContext('2d').getImageData(70, 18, 180, 70).data;
+    let red = 0, gold = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i] > 200 && d[i + 1] < 90 && d[i + 2] < 90) red++;
+      if (d[i] > 200 && d[i + 1] > 170 && d[i + 2] < 90) gold++;
+    }
+    const saved = localStorage.getItem('rb2_normal');
+    return {
+      held,
+      state: rb.state,
+      result: rb.result,
+      card: rb.card(),
+      title: rb.titleName,
+      rank: rb.titleRank,
+      red, gold, saved
+    };
+  });
+  check('the alley belt is held before the loss', out.held.title === 'ALLEY BELT' && out.held.rank === 1, out.held);
+  check('the loss screen is up, the belt is gone, and the ladder dropped three fights', out.state === 'result' && out.result === 'lose' && out.card === 0 && out.rank === 0 && out.title === '', out);
+  check('the loss screen paints the red lose banner', out.red > 20, out);
+  check('the dropped fight is saved', out.saved && out.saved.includes('"fight":0') && out.saved.includes('"title":0'), out.saved);
+});
+
+test('survival continues to the next opponent after a knockout', async (page) => {
+  const out = await page.evaluate(() => {
+    const rb = window.__rb;
+    rb.start();
+    window.__paused = true;
+    const first = rb.enemies[0].T.name;
+    rb.enemies[0].hp = 0; rb.enemies[0].dead = true; rb.enemies[0].st = 'down'; rb.enemies[0].tm = 90;
+    rb.step(50);
+    const won = rb.state === 'result' && rb.result === 'win' && rb.mode === 'survival';
+    rb.step(22);
+    rb.press('punch');
+    rb.step(3);
+    return { first, won, card: rb.card(), next: rb.enemies[0] && rb.enemies[0].T.name, mode: rb.mode, state: rb.state };
+  });
+  check('survival win advances to the next card fighter', out.won && out.card === 1 && out.next && out.next !== out.first && out.mode === 'survival' && out.state === 'play', out);
+});
+
+test('ring brawl serves its manifest and service worker', async (page, origin) => {
+  const man = await page.evaluate(async origin => {
+    const res = await fetch(origin + '/wrestling/manifest.webmanifest');
+    const json = await res.json();
+    const sw = await fetch(origin + '/wrestling/sw.js');
+    const icon = await fetch(origin + '/icons/icon-192.png');
+    return { ok: res.ok, name: json.name, sw: sw.ok, cache: await sw.text(), icon: icon.ok };
+  }, origin);
+  check('ring manifest, worker, and icon are served', man.ok && man.sw && man.icon && man.name === 'Ring Brawl' && /ring-brawl-v/.test(man.cache), man);
+});
+
 async function main() {
   const server = await serve();
   const port = server.address().port;
   const origin = `http://127.0.0.1:${port}`;
   const base = origin + '/wrestling/index.html';
-  const browser = await puppeteer.launch({ executablePath: chromePath(), headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  const browser = await launchBrowser();
   try {
     for (const t of tests) {
       if (ONLY && t.name !== ONLY && !t.name.startsWith(ONLY)) continue;
-      const page = await boot(browser, base);
+      const page = await boot(browser, base, origin);
       try {
         console.log('\n# ' + t.name);
         await t.fn(page, origin);
-        const errs = (page.__errors || []).filter(e => !/adsbygoogle|pagead|googlesyndication|frame-ancestors|Content Security Policy/i.test(e));
+        const errs = pageErrors(page);
         check(t.name + ' (no page errors)', errs.length === 0, errs);
       } catch (err) {
         check(t.name, false, String(err && err.stack || err));
