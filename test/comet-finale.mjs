@@ -410,6 +410,8 @@ test('comet punch launches a punk and pops the head off', 'punch', async (page) 
     cb.clearGang(); cb.calm();
     cb.enemies.splice(0, cb.enemies.length);
     cb.heads.splice(0, cb.heads.length);
+    cb.objs.splice(0, cb.objs.length);
+    cb.hero.hold = null;
     cb.hero.x = 160; cb.hero.y = 170; cb.hero.z = 0; cb.hero.vz = 0; cb.hero.st = 'idle'; cb.hero.face = 1;
     cb.testEnemy('punk', 14, 0, true);
   });
@@ -430,9 +432,11 @@ test('comet punch launches a punk and pops the head off', 'punch', async (page) 
   if (!(best && best.dead && best.headless)) {
     await page.evaluate(() => {
       const cb = window.__cb;
+      cb.objs.splice(0, cb.objs.length);
+      cb.hero.hold = null;
       cb.hero.st = 'idle'; cb.hero.z = 0; cb.hero.face = 1;
       const e = cb.enemies.find(x => !x.boss && !x.alien);
-      if (e) { e.x = cb.hero.x + 14; e.y = cb.hero.y; e.st = 'idle'; e.frozen = true; }
+      if (e) { e.dead = false; e.hp = e.max; e.headless = false; e.x = cb.hero.x + 14; e.y = cb.hero.y; e.z = 0; e.st = 'idle'; e.frozen = true; }
     });
     await page.keyboard.press('KeyZ');
     for (let i = 0; i < 24; i++) {
@@ -454,6 +458,8 @@ test('comet punch launches a punk and pops the head off', 'punch', async (page) 
     const cb = window.__cb;
     cb.enemies.splice(0, cb.enemies.length);
     cb.heads.splice(0, cb.heads.length);
+    cb.objs.splice(0, cb.objs.length);
+    cb.hero.hold = null;
     cb.hero.x = 180; cb.hero.y = 170; cb.hero.z = 0; cb.hero.st = 'idle'; cb.hero.face = 1;
     const i = cb.testBoss(6, 16, 0);
     const b = cb.enemies[i];
@@ -472,6 +478,8 @@ test('comet punch launches a punk and pops the head off', 'punch', async (page) 
     cb.setChar('hero');
     cb.enemies.splice(0, cb.enemies.length);
     cb.heads.splice(0, cb.heads.length);
+    cb.objs.splice(0, cb.objs.length);
+    cb.hero.hold = null;
     cb.hero.x = 160; cb.hero.y = 170; cb.hero.z = 0; cb.hero.st = 'idle'; cb.hero.face = 1;
     const i = cb.testEnemy('punk', 14, 0, true);
     cb.enemies[i].hp = 1;
@@ -519,6 +527,8 @@ test('alien finale is a longer fight', 'aliens', async (page) => {
     z.dead = false; z.hp = z.max; z.st = 'idle'; z.z = 0; z.vz = 0; z.headless = false; z.aliI = 0; z.guardT = 0;
     z.x = 200; z.y = 170;
     cb.hero.x = 186; cb.hero.y = 170; cb.hero.z = 0; cb.hero.vz = 0; cb.hero.st = 'idle'; cb.hero.face = 1;
+    cb.objs.splice(0, cb.objs.length);
+    cb.hero.hold = null;
     cb.heads.splice(0, cb.heads.length);
     z._tag = 1;
   });
@@ -611,6 +621,7 @@ test('buying a fighter from the menu spends coins and sticks', 'shop', async (pa
     const cb = window.__cb;
     cb.setChar('moose');
     cb.clearGang(); cb.calm(); cb.enemies.splice(0, cb.enemies.length);
+    cb.objs.splice(0, cb.objs.length); cb.hero.hold = null;
     cb.hero.x = 150; cb.hero.y = 170; cb.hero.z = 0; cb.hero.st = 'idle'; cb.hero.face = 1;
     cb.testEnemy('punk', 16, 0, true);
   });
@@ -625,6 +636,7 @@ test('buying a fighter from the menu spends coins and sticks', 'shop', async (pa
     const cb = window.__cb;
     cb.setChar('skater');
     cb.enemies.splice(0, cb.enemies.length);
+    cb.objs.splice(0, cb.objs.length); cb.hero.hold = null;
     cb.hero.x = 150; cb.hero.y = 170; cb.hero.z = 0; cb.hero.st = 'idle'; cb.hero.face = 1;
     cb.testEnemy('punk', 18, 0, true);
   });
@@ -812,6 +824,7 @@ test('bought fighters outpunch the starters', 'powers', async (page) => {
     cb.setChar('spark');
     cb.clearGang(); cb.calm();
     cb.enemies.splice(0, cb.enemies.length);
+    cb.objs.splice(0, cb.objs.length); cb.hero.hold = null;
     cb.hero.x = 150; cb.hero.y = 170; cb.hero.z = 0; cb.hero.st = 'idle'; cb.hero.face = 1;
     cb.testEnemy('punk', 16, 0, true);
     cb.testEnemy('punk', 50, 0, true);
@@ -824,6 +837,7 @@ test('bought fighters outpunch the starters', 'powers', async (page) => {
     const cb = window.__cb;
     cb.setChar('duke');
     cb.enemies.splice(0, cb.enemies.length);
+    cb.objs.splice(0, cb.objs.length); cb.hero.hold = null;
     cb.hero.x = 160; cb.hero.y = 170; cb.hero.z = 0; cb.hero.st = 'idle'; cb.hero.face = 1;
     cb.testEnemy('punk', 50, 0, true);
   });

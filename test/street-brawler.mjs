@@ -106,6 +106,8 @@ test('keyboard and touch controls walk, punch, kick, and jump', async (page) => 
     cb.hero.z = 0;
     cb.hero.st = 'idle';
     cb.hero.face = 1;
+    cb.objs.splice(0, cb.objs.length);
+    cb.hero.hold = null;
     cb.testEnemy('punk', 16, 0, true);
   });
   await page.keyboard.press('KeyZ');
@@ -122,6 +124,8 @@ test('keyboard and touch controls walk, punch, kick, and jump', async (page) => 
     cb.hero.st = 'idle';
     cb.hero.z = 0;
     cb.hero.face = 1;
+    cb.objs.splice(0, cb.objs.length);
+    cb.hero.hold = null;
     cb.testEnemy('punk', 18, 0, true);
   });
   await page.keyboard.press('KeyX');
@@ -158,6 +162,8 @@ test('keyboard and touch controls walk, punch, kick, and jump', async (page) => 
     cb.hero.z = 0;
     cb.hero.st = 'idle';
     cb.hero.face = 1;
+    cb.objs.splice(0, cb.objs.length);
+    cb.hero.hold = null;
     cb.testEnemy('punk', 16, 0, true);
   });
   await sleep(80);
@@ -190,6 +196,8 @@ test('walking into a thug grabs him and kick throws', async (page) => {
     cb.hero.st = 'idle';
     cb.hero.face = 1;
     cb.hero.hp = cb.hero.max;
+    cb.objs.splice(0, cb.objs.length);
+    cb.hero.hold = null;
     const i = cb.testEnemy('punk', 12, 0, true);
     cb.enemies[i].st = 'idle';
     cb.enemies[i].hp = 40;
